@@ -20,6 +20,7 @@ interface AuthContextValue {
   login: (payload: LoginRequest) => Promise<Broker>;
   register: (payload: RegisterRequest) => Promise<RegisterResponseData>;
   logout: () => Promise<void>;
+  uploadStamp: (file: File) => Promise<string>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -30,7 +31,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
   const [isInitializing, setIsInitializing] = useState<boolean>(true);
 
-  // Subscribe to background silent token rotations or forced logouts
   useEffect(() => {
     const unsubscribe = authSessionStorage.subscribe((session) => {
       setBroker(session?.broker ?? null);
@@ -38,7 +38,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return unsubscribe;
   }, []);
 
-  // Verify existing 30-day session on initial boot (triggers silent /auth/refresh if 30m JWT expired!)
   useEffect(() => {
     let active = true;
     const existing = authSessionStorage.getSession();
@@ -101,11 +100,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await authService.logout(refreshToken);
     } catch {
-      // Clear local session even if network is offline
+      // Clear local session regardless of network
     } finally {
       authSessionStorage.clearSession();
       setBroker(null);
     }
+  }, []);
+
+  const uploadStamp = useCallback(async (file: File): Promise<string> => {
+    const stampUrl = await authService.uploadStamp(file);
+    setBroker((prev) => {
+      if (!prev) return prev;
+      const updated = { ...prev, stamp_image_url: stampUrl };
+      authSessionStorage.updateBroker(updated);
+      return updated;
+    });
+    return stampUrl;
   }, []);
 
   const value = useMemo<AuthContextValue>(
@@ -117,8 +127,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       register,
       logout,
+      uploadStamp,
     }),
-    [broker, isInitializing, login, register, logout]
+    [broker, isInitializing, login, register, logout, uploadStamp]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

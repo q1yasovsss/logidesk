@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
 import {
   AdminRoute,
   GuestOnlyRoute,
@@ -12,14 +13,17 @@ import { RegisterPage } from './pages/auth/RegisterPage';
 import { PendingApprovalPage } from './pages/auth/PendingApprovalPage';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { DashboardPage } from './pages/dashboard/DashboardPage';
+import { TripsPage } from './pages/trips/TripsPage';
+import { ZayavkaPage } from './pages/zayavka/ZayavkaPage';
+import { FinancePage } from './pages/finance/FinancePage';
 import { CrmPage } from './pages/crm/CrmPage';
 import { AdminBrokersPage } from './pages/admin/AdminBrokersPage';
-import { ModuleRoadmapPage } from './pages/placeholders/ModuleRoadmapPage';
+import { DriverLocationPage } from './pages/public/DriverLocationPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 30_000,
+      staleTime: 20_000,
       retry: 1,
       refetchOnWindowFocus: false,
     },
@@ -29,38 +33,43 @@ const queryClient = new QueryClient({
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <BrowserRouter>
-          <Routes>
-            {/* Public / Guest Auth Routes */}
-            <Route element={<GuestOnlyRoute />}>
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterPage />} />
-              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-            </Route>
-            <Route path="/pending-approval" element={<PendingApprovalPage />} />
+      <ToastProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <Routes>
+              {/* Public Driver GPS & Fallback Status Page (No Login Required) */}
+              <Route path="/loc/:token" element={<DriverLocationPage />} />
 
-            {/* Protected Broker & Admin Workspace */}
-            <Route element={<ProtectedRoute />}>
-              <Route element={<AppLayout />}>
-                <Route path="/dashboard" element={<DashboardPage />} />
-                <Route path="/trips" element={<ModuleRoadmapPage moduleKey="TRIPS" />} />
-                <Route path="/zayavka" element={<ModuleRoadmapPage moduleKey="ZAYAVKA" />} />
-                <Route path="/finance" element={<ModuleRoadmapPage moduleKey="FINANCE" />} />
-                <Route path="/crm" element={<CrmPage />} />
+              {/* Guest Auth Routes */}
+              <Route element={<GuestOnlyRoute />}>
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              </Route>
+              <Route path="/pending-approval" element={<PendingApprovalPage />} />
 
-                {/* Admin-Only Pilot Control */}
-                <Route element={<AdminRoute />}>
-                  <Route path="/admin/brokers" element={<AdminBrokersPage />} />
+              {/* Protected Broker & Admin Workspace */}
+              <Route element={<ProtectedRoute />}>
+                <Route element={<AppLayout />}>
+                  <Route path="/dashboard" element={<DashboardPage />} />
+                  <Route path="/trips" element={<TripsPage />} />
+                  <Route path="/zayavka" element={<ZayavkaPage />} />
+                  <Route path="/finance" element={<FinancePage />} />
+                  <Route path="/crm" element={<CrmPage />} />
+
+                  {/* Admin Pilot Control */}
+                  <Route element={<AdminRoute />}>
+                    <Route path="/admin/brokers" element={<AdminBrokersPage />} />
+                  </Route>
                 </Route>
               </Route>
-            </Route>
 
-            {/* Fallback Redirect */}
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
-          </Routes>
-        </BrowserRouter>
-      </AuthProvider>
+              {/* Default Redirect */}
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            </Routes>
+          </BrowserRouter>
+        </AuthProvider>
+      </ToastProvider>
     </QueryClientProvider>
   );
 }

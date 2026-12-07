@@ -1,41 +1,38 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Ban,
-  Building2,
-  CheckCircle2,
-  Clock,
-  Loader2,
-  Phone,
-  ShieldCheck,
-  UserCheck,
-} from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { authService } from '../../services/auth.service';
 import { useAuth } from '../../context/AuthContext';
+import { extractApiError } from '../../lib/axios';
 import type { AccountStatus, Broker } from '../../types/api';
 import { formatBakuDateTime } from '../../utils/formatters';
+import { useToast } from '../../context/ToastContext';
 
-const STATUS_BADGE: Record<
+const STATUS_META: Record<
   AccountStatus,
-  { label: string; className: string }
+  { label: string; dotClass: string; badgeClass: string }
 > = {
   PENDING_APPROVAL: {
     label: 'Təsdiq gözləyir',
-    className: 'border border-status-warning-border bg-status-warning-bg text-status-warning',
+    dotClass: 'bg-status-warning',
+    badgeClass: 'bg-status-warning-bg text-status-warning border-status-warning-border',
   },
   ACTIVE: {
-    label: 'Aktiv hesab',
-    className: 'border border-status-success-border bg-status-success-bg text-status-success',
+    label: 'Aktiv',
+    dotClass: 'bg-status-success',
+    badgeClass: 'bg-status-success-bg text-status-success border-status-success-border',
   },
   SUSPENDED: {
     label: 'Dayandırılıb',
-    className: 'border border-status-danger-border bg-status-danger-bg text-status-danger',
+    dotClass: 'bg-status-danger',
+    badgeClass: 'bg-status-danger-bg text-status-danger border-status-danger-border',
   },
 };
 
 export function AdminBrokersPage() {
   const { broker: currentAdmin } = useAuth();
   const queryClient = useQueryClient();
+  const { notify } = useToast();
   const [statusFilter, setStatusFilter] = useState<AccountStatus | ''>('');
 
   const brokersQuery = useQuery({
@@ -46,155 +43,200 @@ export function AdminBrokersPage() {
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: AccountStatus }) =>
       authService.updateBrokerStatus(id, status),
-    onSuccess: () => {
+    onSuccess: (updated) => {
       queryClient.invalidateQueries({ queryKey: ['admin-brokers'] });
+      notify(
+        `${updated.full_name} hesabı "${STATUS_META[updated.status].label}" statusuna keçirildi.`
+      );
     },
+    onError: (err) => notify(extractApiError(err).message, 'error'),
   });
 
-  const allBrokers = brokersQuery.data || [];
-  const pendingCount = allBrokers.filter((b) => b.status === 'PENDING_APPROVAL').length;
-  const activeCount = allBrokers.filter((b) => b.status === 'ACTIVE').length;
+  const brokers = brokersQuery.data || [];
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
+    <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="inline-flex items-center gap-2 rounded-full bg-brand-teal-soft px-3 py-1 text-xs font-semibold text-brand-teal">
-            <ShieldCheck className="h-4 w-4" />
-            <span>Mini Admin Panel • Pilot Nəzarəti</span>
-          </div>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink">
-            Makler Müraciətləri və Hesab Təsdiqi
+          <h1 className="text-xl font-semibold tracking-tight text-ink">
+            Hesab Təsdiqi və İstifadəçilər
           </h1>
-          <p className="mt-1 text-sm text-ink-secondary">
-            WhatsApp API limitini qorumaq üçün yalnız təsdiqlədiyiniz real maklerlər sistemə daxil ola bilər.
+          <p className="mt-0.5 text-xs text-ink-secondary">
+            Yeni qeydiyyat müraciətlərinin təsdiqlənməsi və aktiv makler hesablarının idarə olunması
           </p>
         </div>
-      </div>
 
-      {/* Quick Counters + Filter Pills */}
-      <div className="card-surface flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex rounded-md border border-border bg-surface p-0.5">
           {(
             [
-              { value: '', label: 'Bütün hesablar' },
-              { value: 'PENDING_APPROVAL', label: 'Təsdiq gözləyənlər' },
-              { value: 'ACTIVE', label: 'Aktiv maklerlər' },
-              { value: 'SUSPENDED', label: 'Dayandırılanlar' },
+              { value: '', label: 'Hamısı' },
+              { value: 'PENDING_APPROVAL', label: 'Gözləyənlər' },
+              { value: 'ACTIVE', label: 'Aktiv' },
+              { value: 'SUSPENDED', label: 'Dayandırılan' },
             ] as const
-          ).map((tab) => (
+          ).map((item) => (
             <button
-              key={tab.label}
+              key={item.label}
               type="button"
-              onClick={() => setStatusFilter(tab.value)}
-              className={`min-h-[44px] rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
-                statusFilter === tab.value
+              onClick={() => setStatusFilter(item.value)}
+              className={`min-h-[38px] rounded px-3 text-xs font-medium transition-colors ${
+                statusFilter === item.value
                   ? 'bg-brand-navy text-white'
-                  : 'border border-border bg-canvas text-ink-secondary hover:bg-slate-100'
+                  : 'text-ink-secondary hover:text-ink'
               }`}
             >
-              {tab.label}
+              {item.label}
             </button>
           ))}
         </div>
-
-        <div className="flex items-center gap-3 text-xs text-ink-secondary">
-          <span className="inline-flex items-center gap-1 font-semibold text-status-warning">
-            <Clock className="h-3.5 w-3.5" /> Gözləyən: {pendingCount}
-          </span>
-          <span className="inline-flex items-center gap-1 font-semibold text-status-success">
-            <CheckCircle2 className="h-3.5 w-3.5" /> Aktiv: {activeCount}
-          </span>
-        </div>
       </div>
 
-      {/* Brokers List */}
       {brokersQuery.isLoading ? (
-        <div className="card-surface flex items-center justify-center gap-2.5 p-12 text-sm text-ink-secondary">
-          <Loader2 className="h-5 w-5 animate-spin text-brand-teal" />
-          <span>Makler müraciətləri yüklənir...</span>
+        <div className="panel flex items-center justify-center gap-2 py-14 text-xs text-ink-secondary">
+          <Loader2 className="h-4 w-4 animate-spin text-brand-navy" />
+          <span>Yüklənir...</span>
         </div>
-      ) : allBrokers.length > 0 ? (
-        <div className="space-y-3">
-          {allBrokers.map((item: Broker) => {
-            const badge = STATUS_BADGE[item.status];
-            const isSelf = item.id === currentAdmin?.id;
-            const isMutatingThis =
-              statusMutation.isPending && statusMutation.variables?.id === item.id;
+      ) : brokers.length > 0 ? (
+        <>
+          <div className="panel hidden overflow-x-auto md:block">
+            <table className="w-full border-collapse">
+              <thead>
+                <tr>
+                  <th className="table-th">Ad və soyad</th>
+                  <th className="table-th">Şirkət</th>
+                  <th className="table-th">Telefon</th>
+                  <th className="table-th">Müraciət tarixi</th>
+                  <th className="table-th">Status</th>
+                  <th className="table-th text-right">Əməliyyat</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {brokers.map((item: Broker) => {
+                  const meta = STATUS_META[item.status];
+                  const isSelf = item.id === currentAdmin?.id;
+                  const isBusy =
+                    statusMutation.isPending && statusMutation.variables?.id === item.id;
 
-            return (
-              <div
-                key={item.id}
-                className="card-surface flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center"
-              >
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <h3 className="text-base font-bold text-ink">{item.full_name}</h3>
-                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.className}`}>
-                      {badge.label}
-                    </span>
-                    {item.role === 'ADMIN' && (
-                      <span className="rounded-md bg-brand-navy-soft px-2 py-0.5 text-[11px] font-bold text-brand-navy">
-                        ADMİN
-                      </span>
-                    )}
-                  </div>
+                  return (
+                    <tr key={item.id} className="hover:bg-slate-50/70">
+                      <td className="table-td font-medium text-ink">
+                        {item.full_name}
+                        {item.role === 'ADMIN' && (
+                          <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-ink-secondary">
+                            ADMIN
+                          </span>
+                        )}
+                      </td>
+                      <td className="table-td text-xs text-ink-secondary">
+                        {item.company_name || '—'}
+                      </td>
+                      <td className="table-td text-xs text-ink tabular">{item.phone}</td>
+                      <td className="table-td text-xs text-ink-muted tabular">
+                        {formatBakuDateTime(item.created_at)}
+                      </td>
+                      <td className="table-td">
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-medium ${meta.badgeClass}`}
+                        >
+                          <span className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`} />
+                          {meta.label}
+                        </span>
+                      </td>
+                      <td className="table-td text-right">
+                        <div className="inline-flex items-center justify-end gap-2">
+                          {item.status !== 'ACTIVE' && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() =>
+                                statusMutation.mutate({ id: item.id, status: 'ACTIVE' })
+                              }
+                              className="inline-flex min-h-[36px] items-center rounded-md bg-status-success px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-55"
+                            >
+                              Aktiv et
+                            </button>
+                          )}
 
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-secondary">
-                    <span className="inline-flex items-center gap-1 font-medium text-ink">
-                      <Phone className="h-3.5 w-3.5 text-brand-teal" />
-                      {item.phone}
-                    </span>
-                    {item.company_name && (
-                      <span className="inline-flex items-center gap-1">
-                        <Building2 className="h-3.5 w-3.5 text-ink-muted" />
-                        {item.company_name}
-                      </span>
-                    )}
-                    <span className="text-ink-muted">
-                      Müraciət tarixi: {formatBakuDateTime(item.created_at)}
-                    </span>
-                  </div>
-                </div>
+                          {item.status !== 'SUSPENDED' && !isSelf && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() =>
+                                statusMutation.mutate({ id: item.id, status: 'SUSPENDED' })
+                              }
+                              className="inline-flex min-h-[36px] items-center rounded-md border border-status-danger-border bg-status-danger-bg px-3 py-1.5 text-xs font-medium text-status-danger hover:bg-red-100 disabled:opacity-55"
+                            >
+                              Dayandır
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
-                {/* 1-Click Approve / Suspend Buttons */}
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  {item.status !== 'ACTIVE' && (
-                    <button
-                      type="button"
-                      disabled={isMutatingThis}
-                      onClick={() => statusMutation.mutate({ id: item.id, status: 'ACTIVE' })}
-                      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-status-success px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+          <div className="space-y-2.5 md:hidden">
+            {brokers.map((item: Broker) => {
+              const meta = STATUS_META[item.status];
+              const isSelf = item.id === currentAdmin?.id;
+              const isBusy = statusMutation.isPending && statusMutation.variables?.id === item.id;
+
+              return (
+                <div key={item.id} className="panel p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-semibold text-ink">{item.full_name}</div>
+                      <div className="mt-0.5 text-xs text-ink-muted tabular">
+                        {item.phone} {item.company_name ? `• ${item.company_name}` : ''}
+                      </div>
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium ${meta.badgeClass}`}
                     >
-                      {isMutatingThis ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <UserCheck className="h-4 w-4" />
+                      {meta.label}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
+                    <span className="text-[11px] text-ink-muted tabular">
+                      {formatBakuDateTime(item.created_at)}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {item.status !== 'ACTIVE' && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => statusMutation.mutate({ id: item.id, status: 'ACTIVE' })}
+                          className="min-h-[40px] rounded-md bg-status-success px-3 text-xs font-medium text-white"
+                        >
+                          Aktiv et
+                        </button>
                       )}
-                      <span>Aktiv et</span>
-                    </button>
-                  )}
-
-                  {item.status !== 'SUSPENDED' && !isSelf && (
-                    <button
-                      type="button"
-                      disabled={isMutatingThis}
-                      onClick={() => statusMutation.mutate({ id: item.id, status: 'SUSPENDED' })}
-                      className="btn-danger !text-xs"
-                    >
-                      <Ban className="h-4 w-4" />
-                      <span>Dayandır</span>
-                    </button>
-                  )}
+                      {item.status !== 'SUSPENDED' && !isSelf && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() =>
+                            statusMutation.mutate({ id: item.id, status: 'SUSPENDED' })
+                          }
+                          className="btn-danger !min-h-[40px] !px-3 !py-1.5 !text-xs"
+                        >
+                          Dayandır
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        </>
       ) : (
-        <div className="card-surface p-10 text-center text-sm text-ink-secondary">
-          Seçilmiş filtr üzrə makler hesabı tapılmadı.
+        <div className="panel py-14 text-center text-xs text-ink-secondary">
+          Seçilmiş status üzrə qeydiyyat tapılmadı.
         </div>
       )}
     </div>

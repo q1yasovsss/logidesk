@@ -1,21 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertCircle,
-  Building2,
-  FileImage,
+  ExternalLink,
+  FolderOpen,
   Loader2,
-  Lock,
-  MessageCircle,
   Pencil,
-  Phone,
   Plus,
-  Radio,
   Search,
   Trash2,
-  Truck,
-  UserCheck,
-  Users,
   X,
 } from 'lucide-react';
 import { crmService } from '../../services/crm.service';
@@ -30,10 +22,13 @@ import type {
 import {
   DRIVER_TYPE_LABELS,
   formatAzPhoneInput,
-  formatBakuDateTime,
+  formatBakuDateOnly,
   isValidAzPhone,
   normalizeAzPhone,
 } from '../../utils/formatters';
+import { useToast } from '../../context/ToastContext';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { DriverGalleryModal } from '../../components/crm/DriverGalleryModal';
 
 type CrmTab = 'DRIVERS' | 'CLIENTS';
 
@@ -47,21 +42,24 @@ const TRUCK_TYPES = [
 
 export function CrmPage() {
   const queryClient = useQueryClient();
+  const { notify } = useToast();
 
   const [activeTab, setActiveTab] = useState<CrmTab>('DRIVERS');
 
-  // Drivers filters & modal state
+  // Drivers state
   const [driverTypeFilter, setDriverTypeFilter] = useState<DriverType | ''>('');
   const [driverSearch, setDriverSearch] = useState('');
   const [isDriverModalOpen, setIsDriverModalOpen] = useState(false);
   const [editingDriver, setEditingDriver] = useState<Driver | null>(null);
+  const [galleryDriver, setGalleryDriver] = useState<Driver | null>(null);
+  const [driverToDelete, setDriverToDelete] = useState<Driver | null>(null);
 
-  // Clients filters & modal state
+  // Clients state
   const [clientSearch, setClientSearch] = useState('');
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
+  const [clientToDelete, setClientToDelete] = useState<Client | null>(null);
 
-  // Queries
   const driversQuery = useQuery({
     queryKey: ['drivers', driverTypeFilter, driverSearch],
     queryFn: () =>
@@ -79,410 +77,457 @@ export function CrmPage() {
       }),
   });
 
-  // Delete mutations
   const deleteDriverMutation = useMutation({
     mutationFn: (id: string) => crmService.deleteDriver(id),
     onSuccess: () => {
+      setDriverToDelete(null);
       queryClient.invalidateQueries({ queryKey: ['drivers'] });
+      notify('Sürücü bazadan silindi.');
     },
+    onError: (err) => notify(extractApiError(err).message, 'error'),
   });
 
   const deleteClientMutation = useMutation({
     mutationFn: (id: string) => crmService.deleteClient(id),
     onSuccess: () => {
+      setClientToDelete(null);
       queryClient.invalidateQueries({ queryKey: ['clients'] });
+      notify('Yük yiyəsi bazadan silindi.');
     },
+    onError: (err) => notify(extractApiError(err).message, 'error'),
   });
 
-  function openNewDriverModal() {
-    setEditingDriver(null);
-    setIsDriverModalOpen(true);
-  }
-
-  function openEditDriverModal(driver: Driver) {
-    setEditingDriver(driver);
-    setIsDriverModalOpen(true);
-  }
-
-  function openNewClientModal() {
-    setEditingClient(null);
-    setIsClientModalOpen(true);
-  }
-
-  function openEditClientModal(client: Client) {
-    setEditingClient(client);
-    setIsClientModalOpen(true);
-  }
-
-  function handleDeleteDriver(driver: Driver) {
-    if (window.confirm(`"${driver.full_name}" sürücüsünü bazadan silmək istədiyinizə əminsiniz?`)) {
-      deleteDriverMutation.mutate(driver.id);
-    }
-  }
-
-  function handleDeleteClient(client: Client) {
-    if (
-      window.confirm(`"${client.display_name}" yük yiyəsini bazadan silmək istədiyinizə əminsiniz?`)
-    ) {
-      deleteClientMutation.mutate(client.id);
-    }
-  }
+  const drivers = driversQuery.data || [];
+  const clients = clientsQuery.data || [];
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">Baza (Sürücülər və Yük Yiyələri)</h1>
-          <p className="mt-1 text-sm text-ink-secondary">
-            Sürücü parkınızı və məxfi müştəri siyahınızı bir dəfə yığın, hər reysdə saniyələr içində seçin.
+          <h1 className="text-xl font-semibold tracking-tight text-ink">Baza və Kontaktlar</h1>
+          <p className="mt-0.5 text-xs text-ink-secondary">
+            Sürücü heyəti, sənəd qalereyası və yük yiyələrinin qeydiyyatı
           </p>
         </div>
 
         {activeTab === 'DRIVERS' ? (
-          <button type="button" onClick={openNewDriverModal} className="btn-primary shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setEditingDriver(null);
+              setIsDriverModalOpen(true);
+            }}
+            className="btn-primary shrink-0"
+          >
             <Plus className="h-4 w-4" />
-            <span>Yeni sürücü əlavə et</span>
+            <span>Yeni sürücü</span>
           </button>
         ) : (
-          <button type="button" onClick={openNewClientModal} className="btn-primary shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setEditingClient(null);
+              setIsClientModalOpen(true);
+            }}
+            className="btn-primary shrink-0"
+          >
             <Plus className="h-4 w-4" />
-            <span>Yeni yük yiyəsi əlavə et</span>
+            <span>Yeni yük yiyəsi</span>
           </button>
         )}
       </div>
 
-      {/* Sub-navigation Tabs: Sürücülər vs Yük Yiyələri */}
-      <div className="grid grid-cols-2 gap-2 rounded-2xl border border-border bg-surface p-1.5 sm:inline-grid sm:w-auto">
-        <button
-          type="button"
-          onClick={() => setActiveTab('DRIVERS')}
-          className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 py-2 text-sm font-semibold transition-colors ${
-            activeTab === 'DRIVERS'
-              ? 'bg-brand-navy text-white shadow-sm'
-              : 'text-ink-secondary hover:bg-slate-100 hover:text-ink'
-          }`}
-        >
-          <Truck className="h-4 w-4" />
-          <span>Sürücülər</span>
-          {driversQuery.data && (
-            <span
-              className={`rounded-full px-2 py-0.5 text-xs ${
-                activeTab === 'DRIVERS'
-                  ? 'bg-white/20 text-white'
-                  : 'bg-slate-100 text-ink-secondary'
-              }`}
-            >
-              {driversQuery.data.length}
-            </span>
-          )}
-        </button>
+      {/* Segmented Control: Sürücülər | Yük Yiyələri */}
+      <div className="border-b border-border">
+        <div className="-mb-px flex gap-6">
+          <button
+            type="button"
+            onClick={() => setActiveTab('DRIVERS')}
+            className={`min-h-[44px] border-b-2 pb-2.5 text-sm font-medium transition-colors ${
+              activeTab === 'DRIVERS'
+                ? 'border-brand-navy text-brand-navy'
+                : 'border-transparent text-ink-muted hover:text-ink'
+            }`}
+          >
+            Sürücülər <span className="ml-1 text-xs text-ink-muted tabular">({drivers.length})</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('CLIENTS')}
-          className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 py-2 text-sm font-semibold transition-colors ${
-            activeTab === 'CLIENTS'
-              ? 'bg-brand-navy text-white shadow-sm'
-              : 'text-ink-secondary hover:bg-slate-100 hover:text-ink'
-          }`}
-        >
-          <Users className="h-4 w-4" />
-          <span>Yük Yiyələri</span>
-          {clientsQuery.data && (
-            <span
-              className={`rounded-full px-2 py-0.5 text-xs ${
-                activeTab === 'CLIENTS'
-                  ? 'bg-white/20 text-white'
-                  : 'bg-slate-100 text-ink-secondary'
-              }`}
-            >
-              {clientsQuery.data.length}
-            </span>
-          )}
-        </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('CLIENTS')}
+            className={`min-h-[44px] border-b-2 pb-2.5 text-sm font-medium transition-colors ${
+              activeTab === 'CLIENTS'
+                ? 'border-brand-navy text-brand-navy'
+                : 'border-transparent text-ink-muted hover:text-ink'
+            }`}
+          >
+            Yük yiyələri{' '}
+            <span className="ml-1 text-xs text-ink-muted tabular">({clients.length})</span>
+          </button>
+        </div>
       </div>
 
       {/* ====================================================================
-          TAB 1: SÜRÜCÜLƏR ('Şəxsi' / 'Kənar' filtri + Sənəd Qalereyası nişanı)
+          DRIVERS VIEW
          ==================================================================== */}
       {activeTab === 'DRIVERS' && (
         <div className="space-y-4">
-          {/* Search & Own/External Filter Bar */}
-          <div className="card-surface flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+          {/* Toolbar */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative w-full sm:max-w-sm">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
               <input
                 type="search"
                 value={driverSearch}
                 onChange={(e) => setDriverSearch(e.target.value)}
-                placeholder="Sürücü adı, maşın nömrəsi (99-JX-450) və ya telefon axtar..."
-                className="input-field pl-10"
+                placeholder="Ad, maşın nömrəsi və ya telefon..."
+                className="input-field pl-9"
               />
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
+            <div className="inline-flex rounded-md border border-border bg-surface p-0.5">
               {(
                 [
                   { value: '', label: 'Hamısı' },
-                  { value: 'EXTERNAL', label: 'Kənar sürücülər' },
-                  { value: 'OWN', label: 'Şəxsi sürücülər' },
+                  { value: 'EXTERNAL', label: 'Kənar' },
+                  { value: 'OWN', label: 'Şəxsi' },
                 ] as const
-              ).map((pill) => (
+              ).map((item) => (
                 <button
-                  key={pill.label}
+                  key={item.label}
                   type="button"
-                  onClick={() => setDriverTypeFilter(pill.value)}
-                  className={`min-h-[44px] rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
-                    driverTypeFilter === pill.value
-                      ? 'bg-brand-teal text-white'
-                      : 'border border-border bg-canvas text-ink-secondary hover:bg-slate-100'
+                  onClick={() => setDriverTypeFilter(item.value)}
+                  className={`min-h-[38px] rounded px-3 text-xs font-medium transition-colors ${
+                    driverTypeFilter === item.value
+                      ? 'bg-brand-navy text-white'
+                      : 'text-ink-secondary hover:text-ink'
                   }`}
                 >
-                  {pill.label}
+                  {item.label}
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Drivers List */}
           {driversQuery.isLoading ? (
-            <div className="card-surface flex items-center justify-center gap-2.5 p-12 text-sm text-ink-secondary">
-              <Loader2 className="h-5 w-5 animate-spin text-brand-teal" />
-              <span>Sürücülər siyahısı yüklənir...</span>
+            <div className="panel flex items-center justify-center gap-2 py-14 text-xs text-ink-secondary">
+              <Loader2 className="h-4 w-4 animate-spin text-brand-navy" />
+              <span>Yüklənir...</span>
             </div>
-          ) : driversQuery.data && driversQuery.data.length > 0 ? (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {driversQuery.data.map((driver) => {
-                const isExternal = driver.driver_type === 'EXTERNAL';
-                const cleanWaDigits = driver.phone.replace(/\D/g, '');
+          ) : drivers.length > 0 ? (
+            <>
+              {/* Desktop Data Table */}
+              <div className="panel hidden overflow-x-auto md:block">
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr>
+                      <th className="table-th">Sürücü / Əlaqə</th>
+                      <th className="table-th">Dartıcı / Qoşqu</th>
+                      <th className="table-th">Kateqoriya</th>
+                      <th className="table-th">Pasport / Vəsiqə</th>
+                      <th className="table-th">Sənədlər</th>
+                      <th className="table-th text-right">Əməliyyat</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {drivers.map((driver) => {
+                      const isExternal = driver.driver_type === 'EXTERNAL';
+                      const waDigits = driver.phone.replace(/\D/g, '');
 
-                return (
-                  <div key={driver.id} className="card-surface flex flex-col justify-between p-5">
-                    <div>
-                      {/* Top row: Name + Driver Type Badge */}
-                      <div className="flex items-start justify-between gap-3">
+                      return (
+                        <tr key={driver.id} className="hover:bg-slate-50/70">
+                          <td className="table-td">
+                            <div className="font-medium text-ink">{driver.full_name}</div>
+                            <div className="mt-0.5 flex items-center gap-2 text-xs text-ink-muted tabular">
+                              <span>{driver.phone}</span>
+                              <a
+                                href={`https://wa.me/${waDigits}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-0.5 font-medium text-brand-teal hover:underline"
+                              >
+                                WhatsApp <ExternalLink className="h-3 w-3" />
+                              </a>
+                            </div>
+                          </td>
+                          <td className="table-td">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="plate-tag">{driver.truck_plate}</span>
+                              {driver.trailer_plate && driver.trailer_plate !== '—' && (
+                                <span className="plate-tag text-ink-secondary">
+                                  {driver.trailer_plate}
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-1 text-xs text-ink-muted">{driver.truck_type}</div>
+                          </td>
+                          <td className="table-td">
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-xs font-medium ${
+                                isExternal
+                                  ? 'bg-brand-teal-soft text-brand-teal'
+                                  : 'bg-brand-navy-soft text-brand-navy'
+                              }`}
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  isExternal ? 'bg-brand-teal' : 'bg-brand-navy'
+                                }`}
+                              />
+                              {DRIVER_TYPE_LABELS[driver.driver_type]}
+                            </span>
+                          </td>
+                          <td className="table-td text-xs text-ink-secondary tabular">
+                            <div>{driver.passport_no || '—'}</div>
+                            <div className="text-ink-muted">{driver.license_no || '—'}</div>
+                          </td>
+                          <td className="table-td">
+                            <button
+                              type="button"
+                              onClick={() => setGalleryDriver(driver)}
+                              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-border bg-canvas px-2.5 py-1 text-xs font-medium text-ink hover:border-brand-navy/40 hover:bg-slate-100"
+                            >
+                              <FolderOpen className="h-3.5 w-3.5 text-brand-navy" />
+                              <span className="tabular">Qalereya ({driver.docs_count})</span>
+                            </button>
+                          </td>
+                          <td className="table-td text-right">
+                            <div className="inline-flex items-center justify-end gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingDriver(driver);
+                                  setIsDriverModalOpen(true);
+                                }}
+                                aria-label="Redaktə et"
+                                className="inline-flex h-9 w-9 items-center justify-center rounded-md text-ink-secondary hover:bg-slate-100 hover:text-ink"
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDriverToDelete(driver)}
+                                aria-label="Sil"
+                                className="inline-flex h-9 w-9 items-center justify-center rounded-md text-ink-muted hover:bg-status-danger-bg hover:text-status-danger"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Compact Rows */}
+              <div className="space-y-2.5 md:hidden">
+                {drivers.map((driver) => {
+                  const isExternal = driver.driver_type === 'EXTERNAL';
+                  return (
+                    <div key={driver.id} className="panel p-4">
+                      <div className="flex items-start justify-between gap-2">
                         <div>
-                          <h3 className="text-base font-bold text-ink">{driver.full_name}</h3>
-                          <p className="mt-0.5 text-xs text-ink-muted">{driver.truck_type}</p>
+                          <div className="font-semibold text-ink">{driver.full_name}</div>
+                          <div className="mt-0.5 text-xs text-ink-muted tabular">
+                            {driver.phone} • {driver.truck_type}
+                          </div>
                         </div>
-
                         <span
-                          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+                          className={`rounded px-2 py-0.5 text-[11px] font-medium ${
                             isExternal
                               ? 'bg-brand-teal-soft text-brand-teal'
                               : 'bg-brand-navy-soft text-brand-navy'
                           }`}
                         >
-                          {isExternal ? (
-                            <Radio className="h-3.5 w-3.5" />
-                          ) : (
-                            <UserCheck className="h-3.5 w-3.5" />
-                          )}
-                          <span>{DRIVER_TYPE_LABELS[driver.driver_type]}</span>
+                          {DRIVER_TYPE_LABELS[driver.driver_type]}
                         </span>
                       </div>
 
-                      {/* Plates & Document Gallery Count */}
-                      <div className="mt-4 flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 font-mono text-xs font-bold text-ink">
-                          🚛 {driver.truck_plate}
-                        </span>
+                      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                        <span className="plate-tag">{driver.truck_plate}</span>
                         {driver.trailer_plate && driver.trailer_plate !== '—' && (
-                          <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-white px-2.5 py-1 font-mono text-xs font-semibold text-ink-secondary">
-                            Qoşqu: {driver.trailer_plate}
-                          </span>
+                          <span className="plate-tag text-ink-secondary">{driver.trailer_plate}</span>
                         )}
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-ink-secondary">
-                          <FileImage className="h-3.5 w-3.5 text-brand-navy" />
-                          <span>Qalereya: {driver.docs_count} sənəd</span>
-                        </span>
                       </div>
 
-                      {/* Tracking Rule Note & Details */}
-                      <div className="mt-3.5 space-y-1.5 text-xs text-ink-secondary">
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                          <span className="font-medium text-ink">{driver.phone}</span>
-                          {driver.passport_no && <span>Pasport: {driver.passport_no}</span>}
-                          {driver.license_no && <span>Vəsiqə: {driver.license_no}</span>}
+                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
+                        <button
+                          type="button"
+                          onClick={() => setGalleryDriver(driver)}
+                          className="btn-secondary !min-h-[40px] !px-3 !py-1.5 !text-xs"
+                        >
+                          <FolderOpen className="h-3.5 w-3.5 text-brand-navy" />
+                          <span>Sənədlər ({driver.docs_count})</span>
+                        </button>
+
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingDriver(driver);
+                              setIsDriverModalOpen(true);
+                            }}
+                            className="btn-secondary !min-h-[40px] !px-3 !py-1.5 !text-xs"
+                          >
+                            Redaktə
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDriverToDelete(driver)}
+                            aria-label="Sil"
+                            className="flex h-10 w-10 items-center justify-center rounded-md border border-border text-ink-muted hover:text-status-danger"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
                         </div>
-
-                        <p className="text-[11px] text-ink-muted">
-                          {isExternal
-                            ? '• Reys zamanı avtomatik WhatsApp lokasiya sorğusu göndərilə bilir'
-                            : '• Şəxsi TIR parkı olduğu üçün avtomatik WhatsApp lokasiya sorğusu göndərilmir'}
-                        </p>
-
-                        {driver.notes && (
-                          <p className="mt-2 rounded-xl bg-canvas p-2.5 text-xs text-ink-secondary">
-                            {driver.notes}
-                          </p>
-                        )}
                       </div>
                     </div>
-
-                    {/* Action Bar (44px ergonomic buttons) */}
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3.5">
-                      <a
-                        href={`https://wa.me/${cleanWaDigits}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-status-success-bg px-3.5 py-2 text-xs font-semibold text-status-success transition hover:bg-emerald-100"
-                      >
-                        <MessageCircle className="h-4 w-4" />
-                        <span>WhatsApp aç</span>
-                      </a>
-
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openEditDriverModal(driver)}
-                          className="btn-secondary !px-3 !py-2 !text-xs"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                          <span>Redaktə et</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteDriver(driver)}
-                          aria-label={`${driver.full_name} sil`}
-                          className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border text-ink-muted transition hover:border-status-danger-border hover:bg-status-danger-bg hover:text-status-danger"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            </>
           ) : (
-            <div className="card-surface p-10 text-center">
-              <Truck className="mx-auto mb-3 h-9 w-9 text-ink-muted" />
-              <h3 className="text-base font-bold text-ink">Sürücü tapılmadı</h3>
-              <p className="mt-1 text-sm text-ink-secondary">
-                Axtarış şərtini dəyişin və ya yeni TIR sürücüsü əlavə edin.
+            <div className="panel py-14 text-center">
+              <p className="text-sm font-medium text-ink">Sürücü tapılmadı</p>
+              <p className="mt-1 text-xs text-ink-muted">
+                Axtarış filtrini təmizləyin və ya bazaya yeni sürücü əlavə edin.
               </p>
-              <button type="button" onClick={openNewDriverModal} className="btn-primary mt-4">
-                <Plus className="h-4 w-4" />
-                <span>İlk sürücünü əlavə et</span>
-              </button>
             </div>
           )}
         </div>
       )}
 
       {/* ====================================================================
-          TAB 2: YÜK YİYƏLƏRİ (Nömrəsiz məxfi qeydiyyat dəstəyi + etibarlılıq qeydləri)
+          CLIENTS VIEW
          ==================================================================== */}
       {activeTab === 'CLIENTS' && (
         <div className="space-y-4">
-          {/* Privacy Business Rule Banner (§1.2) */}
-          <div className="flex items-start gap-3 rounded-2xl border border-brand-teal/25 bg-brand-teal-soft/60 p-4 text-sm">
-            <Lock className="mt-0.5 h-5 w-5 shrink-0 text-brand-teal" />
-            <div>
-              <p className="font-semibold text-brand-navy">100% Müştəri Məxfiliyi Qaydası</p>
-              <p className="mt-0.5 text-xs leading-relaxed text-ink-secondary">
-                Yük yiyəsinin telefon nömrəsini yazmaq <strong>məcburi deyil</strong>. Öz tanıdığınız
-                adla (məsələn: <em>&ldquo;Xaçmaz Alma — Rəşad&rdquo;</em>) qeyd apara bilərsiniz.
-                Müştəri və marja məlumatları heç vaxt sürücülərlə paylaşılmır.
-              </p>
-            </div>
+          <div className="relative w-full sm:max-w-sm">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+            <input
+              type="search"
+              value={clientSearch}
+              onChange={(e) => setClientSearch(e.target.value)}
+              placeholder="Yük yiyəsinin adı və ya qeyd..."
+              className="input-field pl-9"
+            />
           </div>
 
-          {/* Search Bar */}
-          <div className="card-surface p-4">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
-              <input
-                type="search"
-                value={clientSearch}
-                onChange={(e) => setClientSearch(e.target.value)}
-                placeholder="Yük yiyəsinin tanınma adı və ya qeyd üzrə axtar..."
-                className="input-field pl-10"
-              />
-            </div>
-          </div>
-
-          {/* Clients List */}
           {clientsQuery.isLoading ? (
-            <div className="card-surface flex items-center justify-center gap-2.5 p-12 text-sm text-ink-secondary">
-              <Loader2 className="h-5 w-5 animate-spin text-brand-teal" />
-              <span>Yük yiyələri yüklənir...</span>
+            <div className="panel flex items-center justify-center gap-2 py-14 text-xs text-ink-secondary">
+              <Loader2 className="h-4 w-4 animate-spin text-brand-navy" />
+              <span>Yüklənir...</span>
             </div>
-          ) : clientsQuery.data && clientsQuery.data.length > 0 ? (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {clientsQuery.data.map((client) => (
-                <div key={client.id} className="card-surface flex flex-col justify-between p-5">
-                  <div>
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-navy-soft text-brand-navy">
-                          <Building2 className="h-5 w-5" />
-                        </div>
-                        <div>
-                          <h3 className="text-base font-bold text-ink">{client.display_name}</h3>
-                          <p className="text-xs text-ink-muted">
-                            Əlavə edilib: {formatBakuDateTime(client.created_at)}
-                          </p>
+          ) : clients.length > 0 ? (
+            <>
+              {/* Desktop Table */}
+              <div className="panel hidden overflow-x-auto md:block">
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr>
+                      <th className="table-th">Tanınma adı</th>
+                      <th className="table-th">Telefon</th>
+                      <th className="table-th">Hesablaşma / Etibarlılıq qeydi</th>
+                      <th className="table-th">Qeydiyyat</th>
+                      <th className="table-th text-right">Əməliyyat</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {clients.map((client) => (
+                      <tr key={client.id} className="hover:bg-slate-50/70">
+                        <td className="table-td font-medium text-ink">{client.display_name}</td>
+                        <td className="table-td text-xs tabular">
+                          {client.phone ? (
+                            <span className="text-ink">{client.phone}</span>
+                          ) : (
+                            <span className="text-ink-muted">Qeyd edilməyib</span>
+                          )}
+                        </td>
+                        <td className="table-td max-w-md text-xs text-ink-secondary">
+                          {client.notes || '—'}
+                        </td>
+                        <td className="table-td text-xs text-ink-muted tabular">
+                          {formatBakuDateOnly(client.created_at)}
+                        </td>
+                        <td className="table-td text-right">
+                          <div className="inline-flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingClient(client);
+                                setIsClientModalOpen(true);
+                              }}
+                              aria-label="Redaktə et"
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-md text-ink-secondary hover:bg-slate-100 hover:text-ink"
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setClientToDelete(client)}
+                              aria-label="Sil"
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-md text-ink-muted hover:bg-status-danger-bg hover:text-status-danger"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Rows */}
+              <div className="space-y-2.5 md:hidden">
+                {clients.map((client) => (
+                  <div key={client.id} className="panel p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-semibold text-ink">{client.display_name}</div>
+                        <div className="mt-0.5 text-xs text-ink-muted tabular">
+                          {client.phone || 'Nömrə qeyd edilməyib'}
                         </div>
                       </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingClient(client);
+                            setIsClientModalOpen(true);
+                          }}
+                          className="btn-secondary !min-h-[38px] !px-2.5 !py-1 !text-xs"
+                        >
+                          Redaktə
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setClientToDelete(client)}
+                          aria-label="Sil"
+                          className="flex h-9 w-9 items-center justify-center rounded-md border border-border text-ink-muted hover:text-status-danger"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
-
-                    <div className="mt-4">
-                      {client.phone ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-slate-50 px-3 py-1.5 text-xs font-semibold text-ink">
-                          <Phone className="h-3.5 w-3.5 text-brand-teal" />
-                          <span>{client.phone}</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-ink-muted">
-                          <Lock className="h-3.5 w-3.5 text-brand-navy" />
-                          <span>Telefon nömrəsi qeyd olunmayıb (Məxfi rejim)</span>
-                        </span>
-                      )}
-                    </div>
-
                     {client.notes && (
-                      <div className="mt-3 rounded-xl bg-canvas p-3 text-xs leading-relaxed text-ink-secondary">
-                        <span className="font-semibold text-ink">Etibarlılıq / Ödəniş qeydi: </span>
+                      <p className="mt-2.5 border-t border-border pt-2 text-xs text-ink-secondary">
                         {client.notes}
-                      </div>
+                      </p>
                     )}
                   </div>
-
-                  <div className="mt-4 flex items-center justify-end gap-2 border-t border-border pt-3.5">
-                    <button
-                      type="button"
-                      onClick={() => openEditClientModal(client)}
-                      className="btn-secondary !px-3 !py-2 !text-xs"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      <span>Redaktə et</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteClient(client)}
-                      aria-label={`${client.display_name} sil`}
-                      className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border text-ink-muted transition hover:border-status-danger-border hover:bg-status-danger-bg hover:text-status-danger"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            </>
           ) : (
-            <div className="card-surface p-10 text-center">
-              <Users className="mx-auto mb-3 h-9 w-9 text-ink-muted" />
-              <h3 className="text-base font-bold text-ink">Yük yiyəsi tapılmadı</h3>
-              <p className="mt-1 text-sm text-ink-secondary">
-                Öz tanıdığınız adla (nömrə yazmadan belə) yeni yük yiyəsi əlavə edə bilərsiniz.
+            <div className="panel py-14 text-center">
+              <p className="text-sm font-medium text-ink">Yük yiyəsi tapılmadı</p>
+              <p className="mt-1 text-xs text-ink-muted">
+                Tanınma adı ilə (telefon nömrəsi olmadan belə) müştəri əlavə edə bilərsiniz.
               </p>
-              <button type="button" onClick={openNewClientModal} className="btn-primary mt-4">
-                <Plus className="h-4 w-4" />
-                <span>Yeni yük yiyəsi əlavə et</span>
-              </button>
             </div>
           )}
         </div>
@@ -493,9 +538,10 @@ export function CrmPage() {
         <DriverFormModal
           driver={editingDriver}
           onClose={() => setIsDriverModalOpen(false)}
-          onSaved={() => {
+          onSaved={(isEdit) => {
             setIsDriverModalOpen(false);
             queryClient.invalidateQueries({ queryKey: ['drivers'] });
+            notify(isEdit ? 'Sürücü məlumatı yeniləndi.' : 'Sürücü bazaya əlavə olundu.');
           }}
         />
       )}
@@ -504,10 +550,35 @@ export function CrmPage() {
         <ClientFormModal
           client={editingClient}
           onClose={() => setIsClientModalOpen(false)}
-          onSaved={() => {
+          onSaved={(isEdit) => {
             setIsClientModalOpen(false);
             queryClient.invalidateQueries({ queryKey: ['clients'] });
+            notify(isEdit ? 'Yük yiyəsi yeniləndi.' : 'Yük yiyəsi bazaya əlavə olundu.');
           }}
+        />
+      )}
+
+      {galleryDriver && (
+        <DriverGalleryModal driver={galleryDriver} onClose={() => setGalleryDriver(null)} />
+      )}
+
+      {driverToDelete && (
+        <ConfirmDialog
+          title="Sürücünü silmək istəyirsiniz?"
+          description={`"${driverToDelete.full_name}" (${driverToDelete.truck_plate}) siyahıdan silinəcək.`}
+          isLoading={deleteDriverMutation.isPending}
+          onCancel={() => setDriverToDelete(null)}
+          onConfirm={() => deleteDriverMutation.mutate(driverToDelete.id)}
+        />
+      )}
+
+      {clientToDelete && (
+        <ConfirmDialog
+          title="Yük yiyəsini silmək istəyirsiniz?"
+          description={`"${clientToDelete.display_name}" bazadan silinəcək.`}
+          isLoading={deleteClientMutation.isPending}
+          onCancel={() => setClientToDelete(null)}
+          onConfirm={() => deleteClientMutation.mutate(clientToDelete.id)}
         />
       )}
     </div>
@@ -515,7 +586,7 @@ export function CrmPage() {
 }
 
 // ============================================================================
-// Driver Create / Edit Modal
+// Driver Form Modal
 // ============================================================================
 
 function DriverFormModal({
@@ -525,13 +596,11 @@ function DriverFormModal({
 }: {
   driver: Driver | null;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (isEdit: boolean) => void;
 }) {
   const [driverType, setDriverType] = useState<DriverType>(driver?.driver_type ?? 'EXTERNAL');
   const [fullName, setFullName] = useState(driver?.full_name ?? '');
-  const [phone, setPhone] = useState(
-    driver?.phone ? formatAzPhoneInput(driver.phone) : '+994 '
-  );
+  const [phone, setPhone] = useState(driver?.phone ? formatAzPhoneInput(driver.phone) : '+994 ');
   const [truckPlate, setTruckPlate] = useState(driver?.truck_plate ?? '');
   const [trailerPlate, setTrailerPlate] = useState(
     driver?.trailer_plate && driver.trailer_plate !== '—' ? driver.trailer_plate : ''
@@ -549,7 +618,7 @@ function DriverFormModal({
       }
       return crmService.createDriver(payload);
     },
-    onSuccess: () => onSaved(),
+    onSuccess: () => onSaved(Boolean(driver)),
     onError: (err) => setErrorMsg(extractApiError(err).message),
   });
 
@@ -562,11 +631,11 @@ function DriverFormModal({
       return;
     }
     if (!isValidAzPhone(phone)) {
-      setErrorMsg('Düzgün +994 WhatsApp nömrəsi daxil edin.');
+      setErrorMsg('Düzgün +994 mobil nömrə daxil edin.');
       return;
     }
     if (!truckPlate.trim()) {
-      setErrorMsg('Dartıcı maşının dövlət qeydiyyat nişanını daxil edin (məs: 99-JX-450).');
+      setErrorMsg('Dartıcı maşının nömrəsini daxil edin.');
       return;
     }
 
@@ -584,102 +653,90 @@ function DriverFormModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[1px]">
-      <div className="card-surface max-h-[90vh] w-full max-w-lg overflow-y-auto p-6">
-        <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-ink">
-            {driver ? 'Sürücü məlumatlarını yenilə' : 'Yeni TIR sürücüsü əlavə et'}
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4">
+      <div className="panel max-h-[90vh] w-full max-w-lg overflow-y-auto p-5 shadow-xl sm:p-6">
+        <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
+          <h2 className="text-base font-semibold text-ink">
+            {driver ? 'Sürücünü redaktə et' : 'Yeni sürücü'}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Bağla"
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-muted hover:bg-slate-100 hover:text-ink"
+            className="rounded p-1 text-ink-muted hover:bg-slate-100 hover:text-ink"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
         {errorMsg && (
-          <div className="mb-4 flex items-start gap-2 rounded-xl border border-status-danger-border bg-status-danger-bg p-3 text-xs text-status-danger">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{errorMsg}</span>
+          <div className="mb-4 rounded-md border border-status-danger-border bg-status-danger-bg px-3 py-2 text-xs text-status-danger">
+            {errorMsg}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Driver Type Selector: EXTERNAL vs OWN */}
+        <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-ink">Sürücü kateqoriyası</label>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <label className="label-field">Kateqoriya</label>
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setDriverType('EXTERNAL')}
-                className={`min-h-[52px] rounded-xl border p-3 text-left transition ${
+                className={`min-h-[44px] rounded-md border px-3 py-2 text-left text-xs transition ${
                   driverType === 'EXTERNAL'
-                    ? 'border-brand-teal bg-brand-teal-soft/70 text-brand-teal'
-                    : 'border-border bg-white text-ink-secondary hover:bg-slate-50'
+                    ? 'border-brand-navy bg-brand-navy-soft font-semibold text-brand-navy'
+                    : 'border-border bg-surface text-ink-secondary hover:bg-slate-50'
                 }`}
               >
-                <div className="text-xs font-bold">Kənar sürücü</div>
-                <div className="mt-0.5 text-[11px] opacity-85">
-                  Avtomatik WhatsApp lokasiya izləməsi açıqdır
-                </div>
+                <div>Kənar sürücü</div>
+                <div className="text-[11px] font-normal opacity-80">WhatsApp izləmə aktivdir</div>
               </button>
 
               <button
                 type="button"
                 onClick={() => setDriverType('OWN')}
-                className={`min-h-[52px] rounded-xl border p-3 text-left transition ${
+                className={`min-h-[44px] rounded-md border px-3 py-2 text-left text-xs transition ${
                   driverType === 'OWN'
-                    ? 'border-brand-navy bg-brand-navy-soft text-brand-navy'
-                    : 'border-border bg-white text-ink-secondary hover:bg-slate-50'
+                    ? 'border-brand-navy bg-brand-navy-soft font-semibold text-brand-navy'
+                    : 'border-border bg-surface text-ink-secondary hover:bg-slate-50'
                 }`}
               >
-                <div className="text-xs font-bold">Şəxsi sürücü</div>
-                <div className="mt-0.5 text-[11px] opacity-85">
-                  Öz GPS sistemi var (avtomatik mesaj getmir)
-                </div>
+                <div>Şəxsi sürücü</div>
+                <div className="text-[11px] font-normal opacity-80">Öz GPS sistemi var</div>
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-ink">
-                Ad və Soyad <span className="text-status-danger">*</span>
-              </label>
+              <label className="label-field">Ad və soyad</label>
               <input
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="Məs: Xəyal Hüseynov"
+                placeholder="Xəyal Hüseynov"
                 className="input-field"
                 required
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-ink">
-                WhatsApp nömrəsi <span className="text-status-danger">*</span>
-              </label>
+              <label className="label-field">WhatsApp nömrəsi</label>
               <input
                 type="tel"
                 inputMode="tel"
                 value={phone}
                 onChange={(e) => setPhone(formatAzPhoneInput(e.target.value))}
                 placeholder="+994 50 333 44 55"
-                className="input-field font-medium"
+                className="input-field tabular"
                 required
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-ink">
-                Maşın nömrəsi (Dartıcı) <span className="text-status-danger">*</span>
-              </label>
+              <label className="label-field">Dartıcı qeydiyyat nişanı</label>
               <input
                 type="text"
                 value={truckPlate}
@@ -691,7 +748,7 @@ function DriverFormModal({
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-ink">Qoşqu nömrəsi</label>
+              <label className="label-field">Qoşqu qeydiyyat nişanı</label>
               <input
                 type="text"
                 value={trailerPlate}
@@ -703,7 +760,7 @@ function DriverFormModal({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-ink">TIR / Qoşqu tipi</label>
+            <label className="label-field">Nəqliyyat növü</label>
             <select
               value={truckType}
               onChange={(e) => setTruckType(e.target.value)}
@@ -717,11 +774,9 @@ function DriverFormModal({
             </select>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-ink">
-                Xarici pasport № <span className="text-xs font-normal text-ink-muted">(Zayavka üçün)</span>
-              </label>
+              <label className="label-field">Xarici pasport №</label>
               <input
                 type="text"
                 value={passportNo}
@@ -732,7 +787,7 @@ function DriverFormModal({
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-ink">Sürücülük vəsiqəsi №</label>
+              <label className="label-field">Sürücülük vəsiqəsi №</label>
               <input
                 type="text"
                 value={licenseNo}
@@ -744,29 +799,22 @@ function DriverFormModal({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-ink">Əlavə qeyd</label>
+            <label className="label-field">Qeyd (istəyə bağlı)</label>
             <textarea
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="İstiqamət təcrübəsi, etibarlılıq qeydi və s."
               className="input-field resize-none py-2"
             />
           </div>
 
-          <div className="flex flex-col-reverse gap-2.5 pt-2 sm:flex-row sm:justify-end">
+          <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
             <button type="button" onClick={onClose} className="btn-secondary">
-              Ləğv et
+              İmtina
             </button>
             <button type="submit" disabled={saveMutation.isPending} className="btn-primary">
-              {saveMutation.isPending ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Yadda saxlanır...</span>
-                </>
-              ) : (
-                <span>{driver ? 'Dəyişikliyi yadda saxla' : 'Sürücünü əlavə et'}</span>
-              )}
+              {saveMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+              <span>{driver ? 'Yadda saxla' : 'Əlavə et'}</span>
             </button>
           </div>
         </form>
@@ -776,7 +824,7 @@ function DriverFormModal({
 }
 
 // ============================================================================
-// Client Create / Edit Modal (Phone OPTIONAL / NULLABLE for Privacy!)
+// Client Form Modal
 // ============================================================================
 
 function ClientFormModal({
@@ -786,12 +834,11 @@ function ClientFormModal({
 }: {
   client: Client | null;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (isEdit: boolean) => void;
 }) {
   const [displayName, setDisplayName] = useState(client?.display_name ?? '');
-  const [hasPhone, setHasPhone] = useState(Boolean(client?.phone));
-  const [phone, setPhone] = useState(
-    client?.phone ? formatAzPhoneInput(client.phone) : '+994 '
+  const [phoneInput, setPhoneInput] = useState(
+    client?.phone ? formatAzPhoneInput(client.phone) : ''
   );
   const [notes, setNotes] = useState(client?.notes ?? '');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -803,7 +850,7 @@ function ClientFormModal({
       }
       return crmService.createClient(payload);
     },
-    onSuccess: () => onSaved(),
+    onSuccess: () => onSaved(Boolean(client)),
     onError: (err) => setErrorMsg(extractApiError(err).message),
   });
 
@@ -812,17 +859,18 @@ function ClientFormModal({
     setErrorMsg(null);
 
     if (!displayName.trim()) {
-      setErrorMsg('Yük yiyəsinin tanınma adını daxil edin (məs: Xaçmaz Alma — Rəşad).');
+      setErrorMsg('Tanınma adını daxil edin.');
       return;
     }
 
+    const digitsOnly = phoneInput.replace(/\D/g, '');
     let finalPhone: string | null = null;
-    if (hasPhone) {
-      if (!isValidAzPhone(phone)) {
-        setErrorMsg('Telefon nömrəsini tam daxil edin və ya "Nömrəsiz saxla" seçimini aktiv edin.');
+    if (digitsOnly.length > 0 && digitsOnly !== '994') {
+      if (!isValidAzPhone(phoneInput)) {
+        setErrorMsg('Telefon nömrəsini tam yazın və ya sahəni boş buraxın.');
         return;
       }
-      finalPhone = normalizeAzPhone(phone);
+      finalPhone = normalizeAzPhone(phoneInput);
     }
 
     saveMutation.mutate({
@@ -833,101 +881,74 @@ function ClientFormModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[1px]">
-      <div className="card-surface w-full max-w-md p-6">
-        <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-ink">
-            {client ? 'Yük yiyəsini redaktə et' : 'Yeni yük yiyəsi əlavə et'}
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4">
+      <div className="panel w-full max-w-md p-5 shadow-xl sm:p-6">
+        <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
+          <h2 className="text-base font-semibold text-ink">
+            {client ? 'Yük yiyəsini redaktə et' : 'Yeni yük yiyəsi'}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Bağla"
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-muted hover:bg-slate-100 hover:text-ink"
+            className="rounded p-1 text-ink-muted hover:bg-slate-100 hover:text-ink"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
         {errorMsg && (
-          <div className="mb-4 flex items-start gap-2 rounded-xl border border-status-danger-border bg-status-danger-bg p-3 text-xs text-status-danger">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{errorMsg}</span>
+          <div className="mb-4 rounded-md border border-status-danger-border bg-status-danger-bg px-3 py-2 text-xs text-status-danger">
+            {errorMsg}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-ink">
-              Öz tanıdığınız ad <span className="text-status-danger">*</span>
-            </label>
+            <label className="label-field">Tanınma adı</label>
             <input
               type="text"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              placeholder="Məs: Xaçmaz Alma — Rəşad"
+              placeholder="Xaçmaz Alma — Rəşad"
               className="input-field"
               required
             />
           </div>
 
-          <div className="rounded-xl border border-border bg-slate-50/70 p-3.5">
-            <label className="flex min-h-[36px] cursor-pointer items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-ink">
-                Telefon nömrəsi əlavə etmək istəyirəm
-              </span>
-              <input
-                type="checkbox"
-                checked={hasPhone}
-                onChange={(e) => setHasPhone(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-brand-navy focus:ring-brand-navy"
-              />
-            </label>
-
-            {hasPhone ? (
-              <div className="mt-2.5">
-                <input
-                  type="tel"
-                  inputMode="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(formatAzPhoneInput(e.target.value))}
-                  placeholder="+994 50 210 99 88"
-                  className="input-field bg-white font-medium"
-                />
-              </div>
-            ) : (
-              <p className="mt-1 text-[11px] text-ink-muted">
-                Məxfilik üçün nömrə boş saxlanacaq (`phone: null`).
-              </p>
-            )}
+          <div>
+            <label className="label-field">Telefon nömrəsi (istəyə bağlı — boş qala bilər)</label>
+            <input
+              type="tel"
+              inputMode="tel"
+              value={phoneInput}
+              onChange={(e) => {
+                const val = e.target.value;
+                setPhoneInput(val.trim() === '' ? '' : formatAzPhoneInput(val));
+              }}
+              placeholder="Qeyd edilməyə bilər"
+              className="input-field tabular"
+            />
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-ink">
-              Ödəniş vərdişi və etibarlılıq qeydi
-            </label>
+            <label className="label-field">Hesablaşma və etibarlılıq qeydi</label>
             <textarea
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Məs: Boşaltmadan 2 gün sonra USD nağd ödəyir..."
+              placeholder="Boşaltmadan 2 gün sonra nağd ödəyir..."
               className="input-field resize-none py-2"
             />
           </div>
 
-          <div className="flex flex-col-reverse gap-2.5 pt-2 sm:flex-row sm:justify-end">
+          <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
             <button type="button" onClick={onClose} className="btn-secondary">
-              Ləğv et
+              İmtina
             </button>
             <button type="submit" disabled={saveMutation.isPending} className="btn-primary">
-              {saveMutation.isPending ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Yadda saxlanır...</span>
-                </>
-              ) : (
-                <span>{client ? 'Yadda saxla' : 'Bazaya əlavə et'}</span>
-              )}
+              {saveMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+              <span>{client ? 'Yadda saxla' : 'Əlavə et'}</span>
             </button>
           </div>
         </form>

@@ -5,6 +5,7 @@ import type {
   CreateClientRequest,
   CreateDriverRequest,
   Driver,
+  DriverDocument,
   DriverType,
   UpdateClientRequest,
   UpdateDriverRequest,
@@ -20,7 +21,6 @@ export interface ClientsQueryParams {
 }
 
 export const crmService = {
-  // Drivers
   async getDrivers(params?: DriversQueryParams): Promise<Driver[]> {
     const res = await apiClient.get<ApiSuccessResponse<Driver[]>>('/drivers', { params });
     return res.data.data;
@@ -40,7 +40,34 @@ export const crmService = {
     await apiClient.delete(`/drivers/${id}`);
   },
 
-  // Clients (Cargo Owners — phone optional/nullable!)
+  // Driver Document Gallery (§6.3 — Category-less bulk upload)
+  async getDriverDocuments(driverId: string): Promise<DriverDocument[]> {
+    const res = await apiClient.get<ApiSuccessResponse<DriverDocument[]>>(
+      `/drivers/${driverId}/documents`
+    );
+    return res.data.data;
+  },
+
+  async uploadDriverDocuments(driverId: string, files: File[]): Promise<DriverDocument[]> {
+    const formData = new FormData();
+    files.forEach((file) => {
+      formData.append('files', file);
+    });
+    const res = await apiClient.post<ApiSuccessResponse<DriverDocument[]>>(
+      `/drivers/${driverId}/documents`,
+      formData,
+      {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      }
+    );
+    return res.data.data;
+  },
+
+  async deleteDriverDocument(driverId: string, docId: string): Promise<void> {
+    await apiClient.delete(`/drivers/${driverId}/documents/${docId}`);
+  },
+
+  // Clients (Cargo Owners — phone optional/nullable)
   async getClients(params?: ClientsQueryParams): Promise<Client[]> {
     const res = await apiClient.get<ApiSuccessResponse<Client[]>>('/clients', { params });
     return res.data.data;

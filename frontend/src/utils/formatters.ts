@@ -1,8 +1,14 @@
-import type { CurrencyCode, CmrStatus, DriverType, TripStatus } from '../types/api';
+import type {
+  CmrStatus,
+  CurrencyCode,
+  DriverType,
+  FallbackStatus,
+  PaymentDirection,
+  PaymentMethod,
+  TrackSchedule,
+  TripStatus,
+} from '../types/api';
 
-/**
- * Normalizes Azerbaijani phone input into E.164 (+994XXXXXXXXX).
- */
 export function normalizeAzPhone(raw: string): string {
   const digits = raw.replace(/\D/g, '');
   if (!digits) return '';
@@ -15,9 +21,6 @@ export function normalizeAzPhone(raw: string): string {
   return `+994${digits.slice(0, 9)}`;
 }
 
-/**
- * Formats an input phone string dynamically with +994 mask: +994 50 123 45 67
- */
 export function formatAzPhoneInput(raw: string): string {
   let digits = raw.replace(/\D/g, '');
   if (digits.startsWith('994')) {
@@ -36,17 +39,11 @@ export function formatAzPhoneInput(raw: string): string {
   return `+994 ${digits.slice(0, 2)} ${digits.slice(2, 5)} ${digits.slice(5, 7)} ${digits.slice(7, 9)}`;
 }
 
-/**
- * Checks whether normalized phone matches +994XXXXXXXXX (9 digits after +994).
- */
 export function isValidAzPhone(raw: string): boolean {
   const normalized = normalizeAzPhone(raw);
   return /^\+994\d{9}$/.test(normalized);
 }
 
-/**
- * Formats dual-currency amounts cleanly ($ 18,400 or 8,500 ₼).
- */
 export function formatCurrency(amount: number, currency: CurrencyCode): string {
   const formatted = new Intl.NumberFormat('az-AZ', {
     minimumFractionDigits: 0,
@@ -56,9 +53,6 @@ export function formatCurrency(amount: number, currency: CurrencyCode): string {
   return currency === 'USD' ? `$${formatted}` : `${formatted} ₼`;
 }
 
-/**
- * Converts UTC ISO-8601 date string into local Baku time (UTC+4, Asia/Baku).
- */
 export function formatBakuDateTime(isoString?: string | null): string {
   if (!isoString) return '—';
   try {
@@ -76,6 +70,25 @@ export function formatBakuDateTime(isoString?: string | null): string {
   }
 }
 
+export function formatBakuDateOnly(dateStr?: string | null): string {
+  if (!dateStr) return '—';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    const [y, m, d] = dateStr.split('-');
+    return `${d}.${m}.${y}`;
+  }
+  try {
+    const date = new Date(dateStr);
+    return new Intl.DateTimeFormat('az-AZ', {
+      timeZone: 'Asia/Baku',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    }).format(date);
+  } catch {
+    return dateStr;
+  }
+}
+
 export function formatBakuTimeOnly(isoString?: string | null): string {
   if (!isoString) return '—';
   try {
@@ -90,9 +103,23 @@ export function formatBakuTimeOnly(isoString?: string | null): string {
   }
 }
 
-/**
- * Clear, jargon-free Azerbaijani UI labels (Açıq Dil Standartı — Section 2.2)
- */
+export function getTodayIsoDate(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getDaysFromNowIsoDate(days: number): string {
+  const dt = new Date();
+  dt.setDate(dt.getDate() + days);
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, '0');
+  const d = String(dt.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export const DRIVER_TYPE_LABELS: Record<DriverType, string> = {
   OWN: 'Şəxsi sürücü',
   EXTERNAL: 'Kənar sürücü',
@@ -110,4 +137,32 @@ export const TRIP_STATUS_LABELS: Record<TripStatus, string> = {
 export const CMR_STATUS_LABELS: Record<CmrStatus, string> = {
   PENDING: 'Sürücüdən möhürlü təhvil sənədi (CMR) gözlənilir',
   RECEIVED: 'Təhvil sənədi (CMR) alındı',
+};
+
+export const CMR_SHORT_LABELS: Record<CmrStatus, string> = {
+  PENDING: 'CMR gözlənilir',
+  RECEIVED: 'CMR alındı',
+};
+
+export const TRACK_SCHEDULE_LABELS: Record<TrackSchedule, string> = {
+  NONE: 'Göndərilmir',
+  ONCE_DAILY: 'Gündə 1 dəfə (10:00)',
+  TWICE_DAILY: 'Gündə 2 dəfə (10:00 və 18:00)',
+};
+
+export const FALLBACK_STATUS_LABELS: Record<FallbackStatus, string> = {
+  CUSTOMS: 'Gömrükdəyəm',
+  IN_TRANSIT: 'Yoldayam',
+  UNLOADING: 'Boşaltmadayam',
+  PROBLEM: 'Problem / Gecikmə var',
+};
+
+export const PAYMENT_DIRECTION_LABELS: Record<PaymentDirection, string> = {
+  INCOMING_CLIENT: 'Müştəridən mədaxil',
+  OUTGOING_DRIVER: 'Sürücüyə məxaric',
+};
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  CASH: 'Nağd',
+  TRANSFER: 'Bank köçürməsi',
 };

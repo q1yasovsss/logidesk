@@ -6,11 +6,11 @@ export default {
       colors: {
         brand: {
           navy: '#1B365D',
-          'navy-hover': '#152A4A',
-          'navy-soft': '#EBF0F7',
+          'navy-hover': '#142949',
+          'navy-soft': '#EEF2F7',
           teal: '#0F766E',
-          'teal-hover': '#0C5F58',
-          'teal-soft': '#E6F4F3',
+          'teal-hover': '#0D625B',
+          'teal-soft': '#EDF7F6',
         },
         canvas: '#F8FAFC',
         surface: '#FFFFFF',
@@ -33,10 +33,8 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
-      },
-      boxShadow: {
-        card: '0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.03)',
+        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Consolas', 'monospace'],
       },
     },
   },

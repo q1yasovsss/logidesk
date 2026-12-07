@@ -1,5 +1,5 @@
 import { Navigate, Outlet } from 'react-router-dom';
-import { Loader2, Truck } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 export function ProtectedRoute() {
@@ -7,13 +7,10 @@ export function ProtectedRoute() {
 
   if (isInitializing) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-canvas px-4 text-center">
-        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-navy text-white shadow-sm">
-          <Truck className="h-6 w-6" />
-        </div>
-        <div className="inline-flex items-center gap-2 text-sm font-medium text-ink-secondary">
-          <Loader2 className="h-4 w-4 animate-spin text-brand-teal" />
-          <span>Sessiya yoxlanılır...</span>
+      <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
+        <div className="inline-flex items-center gap-2 text-xs font-medium text-ink-secondary">
+          <Loader2 className="h-4 w-4 animate-spin text-brand-navy" />
+          <span>Yüklənir...</span>
         </div>
       </div>
     );

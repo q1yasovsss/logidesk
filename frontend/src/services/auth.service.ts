@@ -11,6 +11,7 @@ import type {
   RegisterResponseData,
   ResetPasswordRequest,
   ResetPasswordResponseData,
+  StampUploadResponseData,
 } from '../types/api';
 
 export const authService = {
@@ -36,6 +37,19 @@ export const authService = {
     return res.data.data;
   },
 
+  async uploadStamp(file: File): Promise<string> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await apiClient.post<ApiSuccessResponse<StampUploadResponseData>>(
+      '/auth/stamp',
+      formData,
+      {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      }
+    );
+    return res.data.data.stamp_image_url;
+  },
+
   async forgotPassword(payload: ForgotPasswordRequest): Promise<ForgotPasswordResponseData> {
     const res = await apiClient.post<ApiSuccessResponse<ForgotPasswordResponseData>>(
       '/auth/forgot-password',
@@ -52,7 +66,6 @@ export const authService = {
     return res.data.data;
   },
 
-  // Admin Pilot Control Endpoints
   async listBrokers(status?: AccountStatus | ''): Promise<Broker[]> {
     const res = await apiClient.get<ApiSuccessResponse<Broker[]>>('/admin/brokers', {
       params: status ? { status } : undefined,

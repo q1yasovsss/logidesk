@@ -1,5 +1,5 @@
 // ============================================================================
-// LogiDesk v1.1 — Shared REST API Contract Types (docs/API_CONTRACT.md)
+// LogiDesk v1.1 — Complete REST API Contract Types (docs/API_CONTRACT.md)
 // ============================================================================
 
 export type BrokerRole = 'BROKER' | 'ADMIN';
@@ -61,7 +61,7 @@ export interface ApiErrorResponse {
 }
 
 // ----------------------------------------------------------------------------
-// Auth & Admin Models
+// Auth, Stamp & Admin Models
 // ----------------------------------------------------------------------------
 
 export interface Broker {
@@ -114,7 +114,6 @@ export interface ForgotPasswordRequest {
 export interface ForgotPasswordResponseData {
   otp_sent: boolean;
   expires_in_sec: number;
-  demo_otp_hint?: string; // Yalnız lokal mock rejimində test rahatlığı üçün
 }
 
 export interface ResetPasswordRequest {
@@ -127,8 +126,12 @@ export interface ResetPasswordResponseData {
   password_reset: boolean;
 }
 
+export interface StampUploadResponseData {
+  stamp_image_url: string;
+}
+
 // ----------------------------------------------------------------------------
-// CRM — Drivers, Documents & Clients
+// CRM — Drivers, Document Gallery & Clients
 // ----------------------------------------------------------------------------
 
 export interface Driver {
@@ -164,6 +167,7 @@ export interface DriverDocument {
   id: string;
   url: string;
   file_name: string;
+  mime_type?: string;
   file_size_kb?: number;
   uploaded_at: string;
 }
@@ -185,7 +189,7 @@ export interface CreateClientRequest {
 export type UpdateClientRequest = Partial<CreateClientRequest>;
 
 // ----------------------------------------------------------------------------
-// Trips, Locations & Finance Summary (Dashboard & Future Sprints Ready)
+// Trips, CMR, Zayavka & Automated Location Tracking
 // ----------------------------------------------------------------------------
 
 export interface TripLocation {
@@ -207,8 +211,10 @@ export interface TripSummaryItem {
   client_name: string;
   driver_id: string;
   driver_name: string;
+  driver_phone?: string;
   driver_type: DriverType;
   truck_plate: string;
+  trailer_plate?: string;
   origin: string;
   destination: string;
   cargo_desc: string;
@@ -217,13 +223,134 @@ export interface TripSummaryItem {
   client_currency: CurrencyCode;
   driver_price: number;
   driver_currency: CurrencyCode;
+  client_paid_amount?: number;
+  driver_paid_amount?: number;
   net_margin: number | null;
   status: TripStatus;
   cmr_status: CmrStatus;
+  cmr_url?: string | null;
   track_schedule: TrackSchedule;
   payment_due_date: string;
+  active_location_token?: string | null;
   latest_location?: TripLocation | null;
   created_at: string;
+}
+
+export interface CreateTripRequest {
+  client_id: string;
+  driver_id: string;
+  origin: string;
+  destination: string;
+  cargo_desc: string;
+  weight_tons: number;
+  client_price: number;
+  client_currency: CurrencyCode;
+  driver_price: number;
+  driver_currency: CurrencyCode;
+  track_schedule: TrackSchedule;
+  payment_due_date: string;
+}
+
+export interface TripDetail extends TripSummaryItem {
+  driver: Driver;
+  client: Client;
+  payments: Payment[];
+  locations: TripLocation[];
+}
+
+export interface CmrUploadResponseData {
+  trip_id: string;
+  cmr_status: CmrStatus;
+  cmr_url: string;
+}
+
+export interface ZayavkaData {
+  trip_code: string;
+  date: string;
+  origin: string;
+  destination: string;
+  cargo_desc: string;
+  weight_tons: number;
+  driver_price: number;
+  driver_currency: CurrencyCode;
+  broker: {
+    full_name: string;
+    company_name: string | null;
+    phone: string;
+    stamp_image_url: string | null;
+  };
+  driver: {
+    full_name: string;
+    phone: string;
+    truck_plate: string;
+    trailer_plate: string;
+    truck_type: string;
+    passport_no: string | null;
+    license_no: string | null;
+  };
+}
+
+export interface PublicLocationInfo {
+  trip_code: string;
+  route_label: string;
+  driver_first_name: string;
+  broker_name: string;
+}
+
+export type SubmitDriverLocationRequest =
+  | {
+      source: 'GPS';
+      latitude: number;
+      longitude: number;
+    }
+  | {
+      source: 'FALLBACK_BUTTON';
+      fallback_status: FallbackStatus;
+      is_problem?: boolean;
+      note?: string;
+    };
+
+export interface SubmitDriverLocationResponseData {
+  saved_label: string;
+  timestamp: string;
+  message: string;
+}
+
+export interface RequestLocationResponseData {
+  whatsapp_sent: boolean;
+  expires_at: string;
+  token?: string;
+}
+
+// ----------------------------------------------------------------------------
+// Dual-Currency Cash Desk / Finance (USD & AZN)
+// ----------------------------------------------------------------------------
+
+export interface Payment {
+  id: string;
+  trip_id: string;
+  trip_code?: string;
+  trip_route?: string;
+  counterparty_name?: string;
+  direction: PaymentDirection;
+  amount: number;
+  currency: CurrencyCode;
+  method: PaymentMethod;
+  is_advance: boolean;
+  paid_at: string;
+  note: string | null;
+  created_at: string;
+}
+
+export interface CreatePaymentRequest {
+  trip_id: string;
+  direction: PaymentDirection;
+  amount: number;
+  currency: CurrencyCode;
+  method: PaymentMethod;
+  is_advance: boolean;
+  paid_at: string;
+  note?: string;
 }
 
 export interface CurrencyBalanceSummary {
