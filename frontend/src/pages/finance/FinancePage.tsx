@@ -35,7 +35,10 @@ export function FinancePage() {
   const { notify } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [currencyFilter, setCurrencyFilter] = useState<CurrencyCode | ''>('');
+  const [currencyFilter, setCurrencyFilter] = useState<CurrencyCode | ''>(() => {
+    const c = searchParams.get('currency');
+    return c === 'USD' || c === 'AZN' ? c : '';
+  });
   const [directionFilter, setDirectionFilter] = useState<PaymentDirection | ''>('');
   const [tripFilter, setTripFilter] = useState<string>('');
   const [fromDate, setFromDate] = useState<string>('');

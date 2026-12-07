@@ -68,28 +68,46 @@ export function DashboardPage() {
       ) : (
         summary && (
           <div className="panel grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
-            <div className="p-4 sm:border-b sm:border-r sm:border-border lg:border-b-0 lg:border-r">
-              <div className="text-xs font-medium text-ink-muted">Aktiv reyslər</div>
+            <Link
+              to="/trips"
+              className="group block p-4 transition-colors hover:bg-slate-50 sm:border-b sm:border-r sm:border-border lg:border-b-0 lg:border-r"
+            >
+              <div className="flex items-center justify-between text-xs font-medium text-ink-muted">
+                <span>Aktiv reyslər</span>
+                <ArrowRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
+              </div>
               <div className="mt-2 text-2xl font-semibold tracking-tight text-ink tabular">
                 {summary.active_trips_count}
               </div>
               <div className="mt-1 text-xs text-ink-secondary">
                 Yükləmə, gömrük və yolda olanlar
               </div>
-            </div>
+            </Link>
 
-            <div className="p-4 sm:border-b sm:border-border lg:border-b-0">
-              <div className="text-xs font-medium text-ink-muted">Gözlənilən möhürlü CMR</div>
+            <Link
+              to="/trips?cmr=PENDING"
+              className="group block p-4 transition-colors hover:bg-slate-50 sm:border-b sm:border-border lg:border-b-0"
+            >
+              <div className="flex items-center justify-between text-xs font-medium text-ink-muted">
+                <span>Gözlənilən möhürlü CMR</span>
+                <ArrowRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
+              </div>
               <div className="mt-2 text-2xl font-semibold tracking-tight text-status-warning tabular">
                 {summary.pending_cmr_count}
               </div>
               <div className="mt-1 text-xs text-ink-secondary">
                 Təhvil sənədi yüklənməyən reyslər
               </div>
-            </div>
+            </Link>
 
-            <div className="p-4 sm:border-r sm:border-border lg:border-r">
-              <div className="text-xs font-medium text-ink-muted">Xalis marja (USD)</div>
+            <Link
+              to="/finance?currency=USD"
+              className="group block p-4 transition-colors hover:bg-slate-50 sm:border-r sm:border-border lg:border-r"
+            >
+              <div className="flex items-center justify-between text-xs font-medium text-ink-muted">
+                <span>Xalis marja (USD)</span>
+                <ArrowRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
+              </div>
               <div className="mt-2 text-2xl font-semibold tracking-tight text-status-success tabular">
                 {formatCurrency(summary.balances.USD.net_profit, 'USD')}
               </div>
@@ -101,10 +119,16 @@ export function DashboardPage() {
                   </span>
                 )}
               </div>
-            </div>
+            </Link>
 
-            <div className="p-4">
-              <div className="text-xs font-medium text-ink-muted">Xalis marja (AZN)</div>
+            <Link
+              to="/finance?currency=AZN"
+              className="group block p-4 transition-colors hover:bg-slate-50"
+            >
+              <div className="flex items-center justify-between text-xs font-medium text-ink-muted">
+                <span>Xalis marja (AZN)</span>
+                <ArrowRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
+              </div>
               <div className="mt-2 text-2xl font-semibold tracking-tight text-ink tabular">
                 {formatCurrency(summary.balances.AZN.net_profit, 'AZN')}
               </div>
@@ -112,7 +136,7 @@ export function DashboardPage() {
                 <span>Alacaq: {formatCurrency(summary.balances.AZN.total_receivable, 'AZN')}</span>
                 <span>Borc: {formatCurrency(summary.balances.AZN.total_payable, 'AZN')}</span>
               </div>
-            </div>
+            </Link>
           </div>
         )
       )}
