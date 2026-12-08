@@ -1,0 +1,39 @@
+import { z } from 'zod';
+import {
+  emptyToUndefined,
+  optionalNullableText,
+  paginationQuerySchema,
+  phoneSchema,
+  uuidParamSchema,
+} from './common.schema';
+
+export const listDriversQuerySchema = paginationQuerySchema.extend({
+  type: emptyToUndefined(z.enum(['OWN', 'EXTERNAL'])),
+  search: emptyToUndefined(z.string().trim().max(100)),
+});
+
+export const driverIdParamsSchema = z.object({
+  id: uuidParamSchema,
+});
+
+export const createDriverSchema = z.object({
+  full_name: z.string().trim().min(2, 'Sürücü adı minimum 2 simvol olmalıdır.').max(150),
+  phone: phoneSchema,
+  driver_type: z.enum(['OWN', 'EXTERNAL']),
+  truck_plate: z.string().trim().min(2, 'Dartıcı nömrəsi tələb olunur.').max(32),
+  trailer_plate: z.string().trim().min(2, 'Qoşqu nömrəsi tələb olunur.').max(32),
+  truck_type: z.string().trim().min(2, 'Nəqliyyat növü tələb olunur.').max(100),
+  passport_no: optionalNullableText(64),
+  license_no: optionalNullableText(64),
+  notes: optionalNullableText(2000),
+});
+
+export const updateDriverSchema = createDriverSchema
+  .partial()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'Yeniləmək üçün ən azı bir sahə göndərin.',
+  });
+
+export type ListDriversQuery = z.infer<typeof listDriversQuerySchema>;
+export type CreateDriverInput = z.infer<typeof createDriverSchema>;
+export type UpdateDriverInput = z.infer<typeof updateDriverSchema>;
