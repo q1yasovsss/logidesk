@@ -222,17 +222,17 @@ export function TripsPage() {
           </div>
         ) : trips.length > 0 ? (
           <>
-            {/* Desktop Table */}
+            {/* Desktop Table — Adaptive Natural Widths, Zero Overflow at 1024px & 1440px */}
             <div className="hidden overflow-x-auto lg:block">
-              <table className="w-full min-w-[820px] table-fixed border-collapse">
+              <table className="w-full border-collapse">
               <thead>
                 <tr>
-                  <th className="table-th w-[21%]">Reys / Marşrut</th>
-                  <th className="table-th w-[17%]">Sürücü</th>
-                  <th className="table-th w-[17%]">Müştəri / Marja</th>
-                  <th className="table-th w-[14%]">Status</th>
-                  <th className="table-th w-[19%]">CMR / Məkan</th>
-                  <th className="table-th w-[12%] text-right">Əməliyyat</th>
+                  <th className="table-th">Reys / Marşrut</th>
+                  <th className="table-th">Sürücü / TIR</th>
+                  <th className="table-th hidden xl:table-cell">Müştəri / Marja</th>
+                  <th className="table-th w-[1%]">Status</th>
+                  <th className="table-th hidden xl:table-cell">CMR / Məkan</th>
+                  <th className="table-th w-[1%] text-right">Əməliyyat</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -241,20 +241,29 @@ export function TripsPage() {
                   const isCmrDone = trip.cmr_status === 'RECEIVED';
 
                   return (
-                    <tr key={trip.id} className="transition-colors hover:bg-slate-50/70">
-                      <td className="table-td">
-                        <div className="font-mono text-xs font-semibold text-ink-muted tabular">
+                    <tr key={trip.id} className="transition-colors hover:bg-slate-50/80">
+                      <td className="table-td max-w-[240px]">
+                        <div className="font-mono text-[11px] font-semibold text-ink-muted tabular">
                           {trip.trip_code}
                         </div>
                         <button
                           type="button"
                           onClick={() => setSelectedTripId(trip.id)}
-                          className="mt-0.5 text-left font-medium text-ink hover:text-brand-navy hover:underline"
+                          className="mt-0.5 text-left font-semibold text-ink hover:text-brand-navy hover:underline"
                         >
                           {trip.origin.split(',')[0]} → {trip.destination.split(',')[0]}
                         </button>
-                        <div className="mt-0.5 truncate text-xs text-ink-muted" title={trip.cargo_desc}>
+                        <div className="mt-0.5 hidden truncate text-xs text-ink-muted xl:block" title={trip.cargo_desc}>
                           {trip.cargo_desc} ({trip.weight_tons} t)
+                        </div>
+                        {/* Compact client & net margin below xl */}
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted xl:hidden">
+                          <span className="truncate">{trip.client_name}</span>
+                          {trip.net_margin !== null && (
+                            <span className="whitespace-nowrap font-semibold text-status-success tabular">
+                              +{formatCurrency(trip.net_margin, trip.client_currency)}
+                            </span>
+                          )}
                         </div>
                       </td>
 
@@ -263,10 +272,10 @@ export function TripsPage() {
                         <div className="mt-1 flex items-center gap-1.5 whitespace-nowrap">
                           <span className="plate-tag">{trip.truck_plate}</span>
                           <span
-                            className={`inline-flex shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-medium ${
+                            className={`inline-flex shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                               isExternal
-                                ? 'bg-brand-teal-soft text-brand-teal'
-                                : 'bg-brand-navy-soft text-brand-navy'
+                                ? 'bg-teal-50 text-brand-teal ring-1 ring-inset ring-teal-200/70'
+                                : 'bg-slate-100 text-ink-secondary ring-1 ring-inset ring-border'
                             }`}
                           >
                             {isExternal ? 'Kənar' : 'Şəxsi'}
@@ -274,7 +283,7 @@ export function TripsPage() {
                         </div>
                       </td>
 
-                      <td className="table-td tabular">
+                      <td className="table-td hidden max-w-[200px] tabular xl:table-cell">
                         <div className="truncate text-xs font-medium text-ink" title={trip.client_name}>
                           {trip.client_name}
                         </div>
@@ -284,13 +293,14 @@ export function TripsPage() {
                         </div>
                         {trip.net_margin !== null && (
                           <div className="mt-0.5 whitespace-nowrap text-xs font-semibold text-status-success">
-                            Marja: +{formatCurrency(trip.net_margin, trip.client_currency)}
+                            +{formatCurrency(trip.net_margin, trip.client_currency)}
                           </div>
                         )}
                       </td>
 
-                      <td className="table-td whitespace-nowrap">
+                      <td className="table-td w-[1%] whitespace-nowrap">
                         <select
+                          aria-label={`${trip.trip_code} statusu`}
                           value={trip.status}
                           onChange={(e) =>
                             statusMutation.mutate({
@@ -298,7 +308,7 @@ export function TripsPage() {
                               status: e.target.value as TripStatus,
                             })
                           }
-                          className="h-[34px] w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-ink focus:border-brand-navy focus:outline-none"
+                          className="h-[32px] w-[124px] rounded-md border border-slate-300/90 bg-white px-2 py-1 text-xs font-medium text-ink transition-colors hover:border-slate-400 focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-navy/15"
                         >
                           {STATUS_OPTIONS.map((st) => (
                             <option key={st} value={st}>
@@ -306,18 +316,56 @@ export function TripsPage() {
                             </option>
                           ))}
                         </select>
-                      </td>
-
-                      <td className="table-td">
-                        <div className="flex items-center gap-1.5 whitespace-nowrap">
+                        {/* Compact CMR badge below xl */}
+                        <div className="mt-1.5 flex items-center gap-1.5 xl:hidden">
                           <span
-                            className={`inline-flex shrink-0 items-center whitespace-nowrap rounded border px-1.5 py-0.5 text-[11px] font-medium ${
+                            className={`status-pill !px-2 !py-0.5 !text-[10px] ${
                               isCmrDone
-                                ? 'border-status-success-border bg-status-success-bg text-status-success'
-                                : 'border-status-warning-border bg-status-warning-bg text-status-warning'
+                                ? 'border-emerald-200/90 bg-emerald-50 text-emerald-800'
+                                : 'border-amber-200/90 bg-amber-50 text-amber-800'
                             }`}
                           >
-                            {CMR_SHORT_LABELS[trip.cmr_status]}
+                            <span
+                              aria-hidden="true"
+                              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                                isCmrDone ? 'bg-emerald-600' : 'bg-amber-500'
+                              }`}
+                            />
+                            <span>{CMR_SHORT_LABELS[trip.cmr_status]}</span>
+                          </span>
+                          {!isCmrDone && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCmrTargetTripId(trip.id);
+                                cmrInputRef.current?.click();
+                              }}
+                              aria-label="Möhürlü CMR yüklə"
+                              title="Möhürlü CMR yüklə"
+                              className="inline-flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded border border-border bg-surface text-ink-secondary hover:bg-slate-50 hover:text-ink"
+                            >
+                              <Upload aria-hidden="true" className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+
+                      <td className="table-td hidden max-w-[200px] xl:table-cell">
+                        <div className="flex items-center gap-1.5 whitespace-nowrap">
+                          <span
+                            className={`status-pill !px-2 !py-0.5 !text-[11px] ${
+                              isCmrDone
+                                ? 'border-emerald-200/90 bg-emerald-50 text-emerald-800'
+                                : 'border-amber-200/90 bg-amber-50 text-amber-800'
+                            }`}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                                isCmrDone ? 'bg-emerald-600' : 'bg-amber-500'
+                              }`}
+                            />
+                            <span>{CMR_SHORT_LABELS[trip.cmr_status]}</span>
                           </span>
 
                           {!isCmrDone && (
@@ -327,10 +375,11 @@ export function TripsPage() {
                                 setCmrTargetTripId(trip.id);
                                 cmrInputRef.current?.click();
                               }}
+                              aria-label="Möhürlü CMR yüklə"
                               title="Möhürlü CMR yüklə"
-                              className="inline-flex h-[26px] shrink-0 items-center gap-1 whitespace-nowrap rounded border border-border bg-surface px-1.5 text-[11px] font-medium text-ink hover:bg-slate-50"
+                              className="inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded border border-border bg-surface text-ink-secondary transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-ink"
                             >
-                              <Upload className="h-3 w-3" />
+                              <Upload aria-hidden="true" className="h-3 w-3" />
                             </button>
                           )}
                         </div>
@@ -356,21 +405,22 @@ export function TripsPage() {
                         </div>
                       </td>
 
-                      <td className="table-td whitespace-nowrap text-right">
-                        <div className="inline-flex shrink-0 items-center justify-end gap-1">
+                      <td className="table-td w-[1%] whitespace-nowrap text-right">
+                        <div className="inline-flex shrink-0 items-center justify-end gap-1.5">
                           <Link
                             to={`/zayavka?trip=${trip.id}`}
+                            aria-label={`${trip.trip_code} üçün Zayavka PDF yarat`}
                             title="Zayavka PDF yarat"
-                            className="inline-flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-md border border-border text-ink-secondary hover:bg-slate-50 hover:text-ink"
+                            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-ink-secondary transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-ink"
                           >
-                            <FileText className="h-3.5 w-3.5" />
+                            <FileText aria-hidden="true" className="h-3.5 w-3.5" />
                           </Link>
                           <button
                             type="button"
                             onClick={() => setSelectedTripId(trip.id)}
-                            className="inline-flex h-[32px] shrink-0 items-center whitespace-nowrap rounded-md bg-slate-100 px-2.5 text-xs font-medium text-ink hover:bg-slate-200"
+                            className="inline-flex h-8 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-md border border-border bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:border-slate-300 hover:bg-slate-50"
                           >
-                            Bax
+                            Detallar
                           </button>
                         </div>
                       </td>

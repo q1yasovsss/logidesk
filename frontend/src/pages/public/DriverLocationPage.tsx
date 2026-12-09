@@ -195,12 +195,16 @@ export function DriverLocationPage() {
               )}
 
               <div className="mb-3">
+                <label htmlFor="driver-location-note" className="label-field">
+                  Qısa qeyd (istəyə bağlı)
+                </label>
                 <input
+                  id="driver-location-note"
                   type="text"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder="Qısa qeyd (məs: Samur sərhədində növbə var)"
-                  className="input-field"
+                  placeholder="Məs: Samur sərhədində növbə var"
+                  className="input-field !min-h-[44px]"
                 />
               </div>
 

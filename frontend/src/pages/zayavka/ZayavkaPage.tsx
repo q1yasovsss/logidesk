@@ -311,9 +311,9 @@ export function ZayavkaPage() {
               type="button"
               title="Azərbaycan dili"
               onClick={() => handleLanguageSwitch('az')}
-              className={`h-[34px] whitespace-nowrap rounded px-3 text-xs font-semibold transition-colors ${
+              className={`h-[32px] whitespace-nowrap rounded px-3 text-xs font-semibold transition-colors ${
                 form.lang === 'az'
-                  ? 'bg-brand-navy text-white'
+                  ? 'bg-rail text-white'
                   : 'text-ink-secondary hover:text-ink'
               }`}
             >
@@ -323,9 +323,9 @@ export function ZayavkaPage() {
               type="button"
               title="Русский язык"
               onClick={() => handleLanguageSwitch('ru')}
-              className={`h-[34px] whitespace-nowrap rounded px-3 text-xs font-semibold transition-colors ${
+              className={`h-[32px] whitespace-nowrap rounded px-3 text-xs font-semibold transition-colors ${
                 form.lang === 'ru'
-                  ? 'bg-brand-navy text-white'
+                  ? 'bg-rail text-white'
                   : 'text-ink-secondary hover:text-ink'
               }`}
             >
@@ -571,7 +571,7 @@ export function ZayavkaPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="label-field">Menecer</label>
                     <input
@@ -590,7 +590,7 @@ export function ZayavkaPage() {
                       className="input-field tabular"
                     />
                   </div>
-                  <div>
+                  <div className="sm:col-span-2">
                     <label className="label-field">E-poçt</label>
                     <input
                       type="email"
@@ -969,19 +969,21 @@ export function ZayavkaPage() {
 
         {/* Right: Sticky Live A4 Document Stage */}
         <div className="xl:sticky xl:top-20 xl:col-span-7">
-          <div className="rounded-lg border border-border bg-slate-100/90 p-3 sm:p-5">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+          <div className="rounded-lg border border-slate-200/90 bg-[#EAEDF2] p-3 sm:p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary">
               <span>
                 Canlı A4 önizləmə —{' '}
                 <strong className="font-semibold text-ink">
                   {TEMPLATE_META[form.template].titleAz} ({form.lang.toUpperCase()})
                 </strong>
               </span>
-              <span className="rounded bg-white px-2 py-0.5 text-[11px] font-medium text-ink-secondary ring-1 ring-inset ring-border">
-                A4 • Çap və PDF formatı
+              <span className="rounded bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-ink-secondary ring-1 ring-inset ring-border">
+                A4 • PDF
               </span>
             </div>
-            <ZayavkaPreviewSheet data={form} />
+            <div className="shadow-[0_6px_24px_rgba(15,23,42,0.08)]">
+              <ZayavkaPreviewSheet data={form} />
+            </div>
           </div>
         </div>
       </div>

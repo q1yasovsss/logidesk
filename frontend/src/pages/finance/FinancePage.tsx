@@ -139,40 +139,47 @@ export function FinancePage() {
             {(['USD', 'AZN'] as const).map((curr) => {
               const bal = summary.balances[curr];
               return (
-                <div key={curr} className="panel relative overflow-hidden">
-                  <span
-                    className={`absolute inset-x-0 top-0 h-[2px] ${
-                      curr === 'USD' ? 'bg-brand-navy' : 'bg-brand-teal'
-                    }`}
-                  />
-                  <div className="flex items-center justify-between border-b border-border bg-slate-50/70 px-4 py-2.5">
-                    <span className="text-xs font-semibold tracking-wide text-ink">
+                <div key={curr} className="panel overflow-hidden">
+                  <div className="flex items-center justify-between border-b border-border bg-slate-50/60 px-4 py-2.5">
+                    <span className="text-xs font-semibold tracking-tight text-ink">
                       {curr === 'USD' ? 'USD ($) Valyuta Balansı' : 'AZN (₼) Valyuta Balansı'}
                     </span>
-                    <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-secondary ring-1 ring-inset ring-border">
+                    <span
+                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ring-1 ring-inset ${
+                        curr === 'USD'
+                          ? 'bg-brand-navy-soft text-brand-navy ring-brand-navy/15'
+                          : 'bg-teal-50 text-brand-teal ring-teal-200'
+                      }`}
+                    >
                       {curr}
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 sm:grid-cols-4 sm:divide-y-0">
+                  <div className="grid grid-cols-2 divide-x divide-y divide-border sm:grid-cols-4 sm:divide-y-0 lg:grid-cols-2 lg:divide-y xl:grid-cols-4 xl:divide-y-0">
                     <div className="p-4">
-                      <div className="text-[11px] font-medium text-ink-muted">Müştəri alacağı</div>
-                      <div className="mt-1.5 text-lg font-semibold tracking-tight text-ink tabular">
+                      <div className="whitespace-nowrap text-[11px] font-medium text-ink-muted">
+                        Müştəri alacağı
+                      </div>
+                      <div className="mt-1.5 whitespace-nowrap text-[17px] font-semibold tracking-tight text-ink tabular">
                         {formatCurrency(bal.total_receivable, curr)}
                       </div>
                     </div>
 
                     <div className="p-4">
-                      <div className="text-[11px] font-medium text-ink-muted">Sürücü borcu</div>
-                      <div className="mt-1.5 text-lg font-semibold tracking-tight text-ink tabular">
+                      <div className="whitespace-nowrap text-[11px] font-medium text-ink-muted">
+                        Sürücü borcu
+                      </div>
+                      <div className="mt-1.5 whitespace-nowrap text-[17px] font-semibold tracking-tight text-ink tabular">
                         {formatCurrency(bal.total_payable, curr)}
                       </div>
                     </div>
 
                     <div className="p-4">
-                      <div className="text-[11px] font-medium text-ink-muted">Gecikən alacaq</div>
+                      <div className="whitespace-nowrap text-[11px] font-medium text-ink-muted">
+                        Gecikən alacaq
+                      </div>
                       <div
-                        className={`mt-1.5 text-lg font-semibold tracking-tight tabular ${
+                        className={`mt-1.5 whitespace-nowrap text-[17px] font-semibold tracking-tight tabular ${
                           bal.overdue_receivable > 0 ? 'text-status-danger' : 'text-ink-muted'
                         }`}
                       >
@@ -181,8 +188,10 @@ export function FinancePage() {
                     </div>
 
                     <div className="p-4">
-                      <div className="text-[11px] font-medium text-ink-muted">Xalis marja</div>
-                      <div className="mt-1.5 text-lg font-semibold tracking-tight text-status-success tabular">
+                      <div className="whitespace-nowrap text-[11px] font-medium text-ink-muted">
+                        Xalis marja
+                      </div>
+                      <div className="mt-1.5 whitespace-nowrap text-[17px] font-semibold tracking-tight text-status-success tabular">
                         {formatCurrency(bal.net_profit, curr)}
                       </div>
                     </div>
@@ -194,16 +203,17 @@ export function FinancePage() {
         )
       )}
 
-      {/* Overdue Receivables Alert Table (§3.4) */}
+      {/* Overdue Receivables Alert Strip (§3.4) */}
       {overdueTrips.length > 0 && (
-        <div className="rounded-lg border border-status-danger-border bg-status-danger-bg/50 overflow-hidden">
-          <div className="flex items-center justify-between border-b border-status-danger-border px-4 py-2.5">
-            <span className="text-xs font-semibold text-status-danger">
-              Ödəniş vaxtı keçmiş bağlanmamış müştəri alacaqları ({overdueTrips.length})
+        <div className="panel overflow-hidden border-l-[3px] border-l-status-danger">
+          <div className="flex items-center justify-between border-b border-border bg-slate-50/60 px-4 py-2.5">
+            <span className="inline-flex items-center gap-2 text-xs font-semibold text-status-danger">
+              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-red-600" />
+              <span>Ödəniş vaxtı keçmiş bağlanmamış müştəri alacaqları ({overdueTrips.length})</span>
             </span>
           </div>
 
-          <div className="divide-y divide-status-danger-border/60 bg-surface">
+          <div className="divide-y divide-border bg-surface">
             {overdueTrips.map((t) => {
               const remaining = Math.max(0, t.client_price - (t.client_paid_amount || 0));
               return (
@@ -253,7 +263,7 @@ export function FinancePage() {
       {/* Unified Ledger Card (Filters + Payments Table) */}
       <div className="panel overflow-hidden">
         <div className="border-b border-border bg-slate-50/60 p-3.5">
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             <select
               value={currencyFilter}
               onChange={(e) => setCurrencyFilter(e.target.value as CurrencyCode | '')}
@@ -333,23 +343,23 @@ export function FinancePage() {
         ) : payments.length > 0 ? (
           <>
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[740px] table-fixed border-collapse">
+              <table className="w-full border-collapse">
               <thead>
                 <tr>
-                  <th className="table-th w-[12%]">Tarix</th>
-                  <th className="table-th w-[19%]">Reys</th>
-                  <th className="table-th w-[27%]">Tərəf / İstiqamət</th>
-                  <th className="table-th w-[21%]">Üsul / Qeyd</th>
-                  <th className="table-th w-[14%] text-right">Məbləğ</th>
-                  <th className="table-th w-[7%] text-right">Sil</th>
+                  <th className="table-th w-[1%]">Tarix</th>
+                  <th className="table-th">Reys</th>
+                  <th className="table-th">Tərəf / İstiqamət</th>
+                  <th className="table-th hidden xl:table-cell">Üsul / Qeyd</th>
+                  <th className="table-th w-[1%] text-right">Məbləğ</th>
+                  <th className="table-th w-[1%] text-right">Sil</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {payments.map((p) => {
                   const isIncoming = p.direction === 'INCOMING_CLIENT';
                   return (
-                    <tr key={p.id} className="transition-colors hover:bg-slate-50/70">
-                      <td className="table-td whitespace-nowrap text-xs text-ink-secondary tabular">
+                    <tr key={p.id} className="transition-colors hover:bg-slate-50/80">
+                      <td className="table-td w-[1%] whitespace-nowrap text-xs text-ink-secondary tabular">
                         {formatBakuDateOnly(p.paid_at)}
                       </td>
                       <td className="table-td whitespace-nowrap">
@@ -359,25 +369,28 @@ export function FinancePage() {
                         <div className="text-xs text-ink-secondary">{p.trip_route}</div>
                       </td>
                       <td className="table-td">
-                        <div className="truncate text-sm font-medium text-ink" title={p.counterparty_name}>
+                        <div className="truncate text-[13px] font-medium text-ink" title={p.counterparty_name}>
                           {p.counterparty_name}
                         </div>
-                        <div className="mt-0.5 flex items-center gap-1.5 whitespace-nowrap text-xs">
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs">
                           <span
                             className={
-                              isIncoming ? 'text-status-success' : 'text-ink-secondary'
+                              isIncoming ? 'font-medium text-status-success' : 'text-ink-secondary'
                             }
                           >
                             {PAYMENT_DIRECTION_LABELS[p.direction]}
                           </span>
+                          <span className="text-ink-muted xl:hidden">
+                            • {PAYMENT_METHOD_LABELS[p.method]}
+                          </span>
                           {p.is_advance && (
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-ink-secondary">
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-ink-secondary ring-1 ring-inset ring-border">
                               Avans
                             </span>
                           )}
                         </div>
                       </td>
-                      <td className="table-td text-xs text-ink-secondary">
+                      <td className="table-td hidden max-w-[240px] text-xs text-ink-secondary xl:table-cell">
                         <div className="whitespace-nowrap font-medium text-ink">
                           {PAYMENT_METHOD_LABELS[p.method]}
                         </div>
@@ -388,21 +401,21 @@ export function FinancePage() {
                         )}
                       </td>
                       <td
-                        className={`table-td whitespace-nowrap text-right text-sm font-semibold tabular ${
+                        className={`table-td w-[1%] whitespace-nowrap text-right text-sm font-semibold tabular ${
                           isIncoming ? 'text-status-success' : 'text-ink'
                         }`}
                       >
                         {isIncoming ? '+' : '-'}
                         {formatCurrency(p.amount, p.currency)}
                       </td>
-                      <td className="table-td whitespace-nowrap text-right">
+                      <td className="table-td w-[1%] whitespace-nowrap text-right">
                         <button
                           type="button"
                           onClick={() => setPaymentToDelete(p)}
                           aria-label="Ödəniş qeydini sil"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded text-ink-muted hover:bg-status-danger-bg hover:text-status-danger"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
                         </button>
                       </td>
                     </tr>

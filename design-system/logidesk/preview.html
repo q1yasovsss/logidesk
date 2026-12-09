@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>LogiDesk — Design System Preview (v1.1)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
+  <style>
+    :root {
+      --color-rail-bg: #0F172A;
+      --color-brand-navy: #1B365D;
+      --color-brand-navy-hover: #132847;
+      --color-brand-navy-soft: #EEF2F7;
+      --color-brand-teal: #0F766E;
+      --color-brand-teal-hover: #0B5D57;
+      --color-brand-teal-soft: #ECFDF5;
+      --color-bg-canvas: #F5F6F8;
+      --color-bg-surface: #FFFFFF;
+      --color-border-default: #E5E7EB;
+      --color-text-primary: #111827;
+      --color-text-secondary: #4B5563;
+      --color-text-muted: #6B7280;
+      --color-status-success: #047857;
+      --color-status-success-bg: #ECFDF5;
+      --color-status-success-border: #A7F3D0;
+      --color-status-warning: #B45309;
+      --color-status-warning-bg: #FFFBEB;
+      --color-status-warning-border: #FDE68A;
+      --color-status-danger: #B91C1C;
+      --color-status-danger-bg: #FEF2F2;
+      --color-status-danger-border: #FECACA;
+      --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+      --radius-sm: 4px;
+      --radius-md: 6px;
+      --radius-lg: 8px;
+      --shadow-panel: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { font-size: 16px; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+      background: var(--color-bg-canvas);
+      color: var(--color-text-primary);
+      line-height: 1.5;
+    }
+    a:focus-visible, button:focus-visible, input:focus-visible {
+      outline: 2px solid var(--color-brand-navy);
+      outline-offset: 2px;
+    }
+    header, main {
+      width: min(1120px, calc(100% - 2rem));
+      margin-inline: auto;
+    }
+    header {
+      padding: 2rem 0 1.25rem;
+      border-bottom: 1px solid var(--color-border-default);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 1rem;
+    }
+    .kicker {
+      margin: 0 0 0.25rem;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--color-text-muted);
+    }
+    h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+    h2 { margin: 0 0 0.75rem; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+    .subtitle { margin: 0.25rem 0 0; font-size: 13px; color: var(--color-text-secondary); }
+    .meta-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .meta-pill {
+      font-size: 11px; font-weight: 600; padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--color-brand-navy-soft);
+      color: var(--color-brand-navy);
+    }
+    main { padding: 1.5rem 0 3rem; display: grid; gap: 1.25rem; }
+    section {
+      background: var(--color-bg-surface);
+      border: 1px solid var(--color-border-default);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      box-shadow: var(--shadow-panel);
+    }
+    .swatches {
+      list-style: none; margin: 0; padding: 0;
+      display: grid; gap: 12px;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    }
+    .swatch { display: flex; gap: 10px; align-items: center; }
+    .chip {
+      width: 44px; height: 44px; border-radius: var(--radius-md);
+      border: 1px solid var(--color-border-default); flex-shrink: 0;
+    }
+    .swatch p { margin: 0; font-size: 12px; }
+    .swatch .role { font-weight: 600; color: var(--color-text-primary); }
+    .swatch .hex { font-family: var(--font-mono); color: var(--color-text-secondary); }
+    .swatch .contrast { font-size: 11px; color: var(--color-text-muted); }
+    .kpi-grid {
+      display: grid; gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    }
+    .kpi-card {
+      background: var(--color-bg-surface);
+      border: 1px solid var(--color-border-default);
+      border-top: 2px solid var(--color-brand-navy);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+    }
+    .kpi-card.teal { border-top-color: var(--color-brand-teal); }
+    .kpi-card.success { border-top-color: var(--color-status-success); }
+    .kpi-card.danger { border-top-color: var(--color-status-danger); }
+    .kpi-label { font-size: 12px; color: var(--color-text-secondary); font-weight: 500; }
+    .kpi-val {
+      margin-top: 6px; font-size: 28px; font-weight: 700;
+      letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      height: 40px; padding: 0 16px; border-radius: var(--radius-md);
+      font-family: var(--font-sans); font-size: 13px; font-weight: 500;
+      border: 1px solid transparent; cursor: pointer; transition: 160ms ease;
+    }
+    .btn-primary { background: var(--color-brand-navy); color: #FFFFFF; }
+    .btn-primary:hover { background: var(--color-brand-navy-hover); }
+    .btn-accent { background: var(--color-brand-teal); color: #FFFFFF; }
+    .btn-accent:hover { background: var(--color-brand-teal-hover); }
+    .btn-secondary { background: #FFFFFF; color: var(--color-text-primary); border-color: #CBD5E1; }
+    .btn-secondary:hover { background: #F8FAFC; }
+    .btn-danger {
+      background: var(--color-status-danger-bg); color: var(--color-status-danger);
+      border-color: var(--color-status-danger-border);
+    }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 9px; border-radius: 999px;
+      font-size: 12px; font-weight: 500; white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .badge-success { background: var(--color-status-success-bg); color: #047857; border-color: var(--color-status-success-border); }
+    .badge-warning { background: var(--color-status-warning-bg); color: #B45309; border-color: var(--color-status-warning-border); }
+    .badge-danger { background: var(--color-status-danger-bg); color: #B91C1C; border-color: var(--color-status-danger-border); }
+    .badge-teal { background: var(--color-brand-teal-soft); color: var(--color-brand-teal); border-color: #99F6E4; }
+    .plate {
+      display: inline-flex; align-items: center; padding: 2px 8px;
+      border-radius: var(--radius-sm); border: 1px solid #CBD5E1;
+      background: #F8FAFC; font-family: var(--font-mono);
+      font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
+    }
+    .input {
+      height: 40px; padding: 0 12px; border-radius: var(--radius-md);
+      border: 1px solid #CBD5E1; font-family: var(--font-sans); font-size: 13px;
+      color: var(--color-text-primary); background: #FFFFFF; min-width: 240px;
+    }
+    .type-row { display: grid; gap: 10px; }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <p class="kicker">LogiDesk v1.1 • Precision Dispatch Design System Specimen</p>
+      <h1>LogiDesk Dizayn Sistemi</h1>
+      <p class="subtitle">Precision Dispatch • Dark Rail #0F172A + Light Canvas #F5F6F8 • Density 8/10 • Motion 2/10</p>
+    </div>
+    <div class="meta-pills">
+      <span class="meta-pill">Inter + JetBrains Mono</span>
+      <span class="meta-pill">USD $ &amp; AZN ₼</span>
+      <span class="meta-pill">WCAG 2.2 AA</span>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <h2>1. Rəng Palitrası (Locked Brand Tokens)</h2>
+      <ul class="swatches">
+        <li class="swatch"><div class="chip" style="background:#1B365D"></div><div><p class="role">Brand Navy (Primary)</p><p class="hex">#1B365D</p><p class="contrast">12.0:1 vs #FFF (AAA)</p></div></li>
+        <li class="swatch"><div class="chip" style="background:#0F766E"></div><div><p class="role">Brand Teal (Accent)</p><p class="hex">#0F766E</p><p class="contrast">5.5:1 vs #FFF (AA)</p></div></li>
+        <li class="swatch"><div class="chip" style="background:#F8FAFC"></div><div><p class="role">Canvas Background</p><p class="hex">#F8FAFC</p><p class="contrast">App background</p></div></li>
+        <li class="swatch"><div class="chip" style="background:#FFFFFF"></div><div><p class="role">Surface (Card)</p><p class="hex">#FFFFFF</p><p class="contrast">Border #E2E8F0</p></div></li>
+        <li class="swatch"><div class="chip" style="background:#1E293B"></div><div><p class="role">Ink Primary</p><p class="hex">#1E293B</p><p class="contrast">14.3:1 vs #FFF (AAA)</p></div></li>
+        <li class="swatch"><div class="chip" style="background:#475569"></div><div><p class="role">Ink Secondary</p><p class="hex">#475569</p><p class="contrast">7.2:1 vs #FFF (AAA)</p></div></li>
+        <li class="swatch"><div class="chip" style="background:#059669"></div><div><p class="role">Status Success</p><p class="hex">#059669</p><p class="contrast">CMR alındı / Ödənilib</p></div></li>
+        <li class="swatch"><div class="chip" style="background:#D97706"></div><div><p class="role">Status Warning</p><p class="hex">#D97706</p><p class="contrast">CMR gözlənilir</p></div></li>
+        <li class="swatch"><div class="chip" style="background:#DC2626"></div><div><p class="role">Status Danger</p><p class="hex">#DC2626</p><p class="contrast">Vaxtı keçmiş / Problem</p></div></li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>2. KPI Kartları &amp; İkivalyutalı Göstəricilər</h2>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Aktiv Reyslər</div>
+          <div class="kpi-val">14</div>
+        </div>
+        <div class="kpi-card teal">
+          <div class="kpi-label">Aylıq Xalis Marja (USD)</div>
+          <div class="kpi-val">$8,450</div>
+        </div>
+        <div class="kpi-card success">
+          <div class="kpi-label">Aylıq Xalis Marja (AZN)</div>
+          <div class="kpi-val">6,240 ₼</div>
+        </div>
+        <div class="kpi-card danger">
+          <div class="kpi-label">Vaxtı Keçmiş Alacaqlar</div>
+          <div class="kpi-val">3</div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>3. Düymələr, Nişanlar və Dövlət Nömrə Etiketləri</h2>
+      <div class="row" style="margin-bottom: 14px;">
+        <button class="btn btn-primary" type="button">+ Yeni Reys</button>
+        <button class="btn btn-accent" type="button">Zayavka PDF Yarat</button>
+        <button class="btn btn-secondary" type="button">Filtrləri sıfırla</button>
+        <button class="btn btn-danger" type="button">Dayandır</button>
+      </div>
+      <div class="row" style="margin-bottom: 14px;">
+        <span class="badge badge-success">Təhvil sənədi (CMR) alındı</span>
+        <span class="badge badge-warning">Sürücüdən möhürlü CMR gözlənilir</span>
+        <span class="badge badge-danger">Ödəniş vaxtı keçib</span>
+        <span class="badge badge-teal">10:14 — Voronej ətrafı (GPS)</span>
+        <span class="plate">90-AA-412</span>
+        <span class="plate">99-ZN-804</span>
+        <span class="plate">LD-2026-0148</span>
+      </div>
+      <div class="row">
+        <div>
+          <label for="demo-plate" style="display:block;font-size:12px;font-weight:500;color:#475569;margin-bottom:4px;">Müştəri / Reys axtarışı</label>
+          <input id="demo-plate" class="input" type="text" placeholder="Xaçmaz Alma — Rəşad, 90-AA-412...">
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>4. Tipoqrafiya Nümunəsi</h2>
+      <div class="type-row">
+        <div style="font-size:22px;font-weight:600;letter-spacing:-0.02em;">Əməliyyat Paneli — Page Title (22px SemiBold)</div>
+        <div style="font-size:13px;color:#475569;">Bakı – Moskva beynəlxalq TIR yükdaşımaları üzrə canlı status, CMR və ikivalyutalı kassa xülasəsi (13px Regular).</div>
+        <div class="mono" style="font-size:12px;color:#1E293B;">LD-2026-0148 • 90-AA-412 / 99-ZN-804 • $3,400.00 | 1,250.00 ₼</div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

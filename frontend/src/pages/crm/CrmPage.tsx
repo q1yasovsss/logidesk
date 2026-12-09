@@ -203,9 +203,9 @@ export function CrmPage() {
                       key={item.label}
                       type="button"
                       onClick={() => setDriverTypeFilter(item.value)}
-                      className={`h-[34px] rounded px-3 text-xs font-medium transition-colors ${
+                      className={`h-[32px] rounded px-3 text-xs font-medium transition-colors ${
                         driverTypeFilter === item.value
-                          ? 'bg-brand-navy text-white'
+                          ? 'bg-rail text-white'
                           : 'text-ink-secondary hover:text-ink'
                       }`}
                     >
@@ -223,17 +223,17 @@ export function CrmPage() {
               </div>
             ) : drivers.length > 0 ? (
               <>
-                {/* Desktop Data Table */}
+                {/* Desktop Data Table — Adaptive Natural Sizing */}
                 <div className="hidden overflow-x-auto md:block">
-                  <table className="w-full min-w-[780px] table-fixed border-collapse">
+                  <table className="w-full border-collapse">
                   <thead>
                     <tr>
-                      <th className="table-th w-[26%]">Sürücü / Əlaqə</th>
-                      <th className="table-th w-[23%]">Dartıcı / Qoşqu</th>
-                      <th className="table-th w-[12%]">Növ</th>
-                      <th className="table-th w-[15%]">Pasport / Vəsiqə</th>
-                      <th className="table-th w-[14%]">Sənədlər</th>
-                      <th className="table-th w-[10%] text-right">Əməliyyat</th>
+                      <th className="table-th">Sürücü / Əlaqə</th>
+                      <th className="table-th">Dartıcı / Qoşqu</th>
+                      <th className="table-th w-[1%]">Növ</th>
+                      <th className="table-th hidden xl:table-cell">Pasport / Vəsiqə</th>
+                      <th className="table-th w-[1%]">Sənədlər</th>
+                      <th className="table-th w-[1%] text-right">Əməliyyat</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -242,13 +242,13 @@ export function CrmPage() {
                       const waDigits = driver.phone.replace(/\D/g, '');
 
                       return (
-                        <tr key={driver.id} className="transition-colors hover:bg-slate-50/70">
+                        <tr key={driver.id} className="transition-colors hover:bg-slate-50/80">
                           <td className="table-td">
                             <div className="truncate font-medium text-ink" title={driver.full_name}>
                               {driver.full_name}
                             </div>
                             <div className="mt-0.5 flex items-center gap-1.5 whitespace-nowrap text-xs text-ink-muted tabular">
-                              <span>{driver.phone}</span>
+                              <span className="font-mono">{driver.phone}</span>
                               <a
                                 href={`https://wa.me/${waDigits}`}
                                 target="_blank"
@@ -256,15 +256,15 @@ export function CrmPage() {
                                 title="WhatsApp-da yaz"
                                 className="inline-flex shrink-0 items-center gap-0.5 font-medium text-brand-teal hover:underline"
                               >
-                                WA <ExternalLink className="h-3 w-3" />
+                                WA <ExternalLink aria-hidden="true" className="h-3 w-3" />
                               </a>
                             </div>
                           </td>
                           <td className="table-td">
                             <div className="flex flex-wrap items-center gap-1">
-                              <span className="plate-tag !px-1.5 !text-[11px]">{driver.truck_plate}</span>
+                              <span className="plate-tag">{driver.truck_plate}</span>
                               {driver.trailer_plate && driver.trailer_plate !== '—' && (
-                                <span className="plate-tag !px-1.5 !text-[11px] text-ink-secondary">
+                                <span className="plate-tag text-ink-secondary">
                                   {driver.trailer_plate}
                                 </span>
                               )}
@@ -273,40 +273,41 @@ export function CrmPage() {
                               {driver.truck_type}
                             </div>
                           </td>
-                          <td className="table-td whitespace-nowrap">
+                          <td className="table-td w-[1%] whitespace-nowrap">
                             <span
-                              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium ${
+                              className={`status-pill !px-2 !py-0.5 ${
                                 isExternal
-                                  ? 'bg-brand-teal-soft text-brand-teal'
-                                  : 'bg-brand-navy-soft text-brand-navy'
+                                  ? 'border-teal-200/80 bg-teal-50 text-brand-teal'
+                                  : 'border-border bg-slate-100 text-ink-secondary'
                               }`}
                             >
                               <span
+                                aria-hidden="true"
                                 className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                                  isExternal ? 'bg-brand-teal' : 'bg-brand-navy'
+                                  isExternal ? 'bg-brand-teal' : 'bg-slate-500'
                                 }`}
                               />
-                              {isExternal ? 'Kənar' : 'Şəxsi'}
+                              <span>{isExternal ? 'Kənar' : 'Şəxsi'}</span>
                             </span>
                           </td>
-                          <td className="table-td whitespace-nowrap text-xs text-ink-secondary tabular">
+                          <td className="table-td hidden whitespace-nowrap text-xs text-ink-secondary tabular xl:table-cell">
                             <div className="font-mono">{driver.passport_no || '—'}</div>
                             <div className="mt-0.5 font-mono text-ink-muted">
                               {driver.license_no || '—'}
                             </div>
                           </td>
-                          <td className="table-td whitespace-nowrap">
+                          <td className="table-td w-[1%] whitespace-nowrap">
                             <button
                               type="button"
                               onClick={() => setGalleryDriver(driver)}
-                              className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-border bg-canvas px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:border-brand-navy/40 hover:bg-slate-100"
+                              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-border bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:border-slate-300 hover:bg-slate-50"
                             >
-                              <FolderOpen className="h-3.5 w-3.5 shrink-0 text-brand-navy" />
+                              <FolderOpen aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
                               <span className="tabular">Qalereya ({driver.docs_count})</span>
                             </button>
                           </td>
-                          <td className="table-td whitespace-nowrap text-right">
-                            <div className="inline-flex shrink-0 items-center justify-end gap-0.5">
+                          <td className="table-td w-[1%] whitespace-nowrap text-right">
+                            <div className="inline-flex shrink-0 items-center justify-end gap-1">
                               <button
                                 type="button"
                                 onClick={() => {
@@ -314,17 +315,17 @@ export function CrmPage() {
                                   setIsDriverModalOpen(true);
                                 }}
                                 aria-label="Redaktə et"
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-secondary hover:bg-slate-100 hover:text-ink"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-slate-100 hover:text-ink"
                               >
-                                <Pencil className="h-3.5 w-3.5" />
+                                <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setDriverToDelete(driver)}
                                 aria-label="Sil"
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-muted hover:bg-status-danger-bg hover:text-status-danger"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger"
                               >
-                                <Trash2 className="h-3.5 w-3.5" />
+                                <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
                               </button>
                             </div>
                           </td>
@@ -442,40 +443,40 @@ export function CrmPage() {
             </div>
           ) : clients.length > 0 ? (
             <>
-              {/* Desktop Table */}
+              {/* Desktop Table — Adaptive Natural Sizing */}
               <div className="hidden overflow-x-auto md:block">
-                <table className="w-full min-w-[740px] table-fixed border-collapse">
+                <table className="w-full border-collapse">
                   <thead>
                     <tr>
-                      <th className="table-th w-[26%]">Tanınma adı</th>
-                      <th className="table-th w-[17%]">Telefon</th>
-                      <th className="table-th w-[35%]">Hesablaşma / Qeyd</th>
-                      <th className="table-th w-[12%]">Tarix</th>
-                      <th className="table-th w-[10%] text-right">Əməliyyat</th>
+                      <th className="table-th">Tanınma adı</th>
+                      <th className="table-th w-[1%]">Telefon</th>
+                      <th className="table-th">Hesablaşma / Qeyd</th>
+                      <th className="table-th hidden w-[1%] xl:table-cell">Tarix</th>
+                      <th className="table-th w-[1%] text-right">Əməliyyat</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
                     {clients.map((client) => (
-                      <tr key={client.id} className="transition-colors hover:bg-slate-50/70">
+                      <tr key={client.id} className="transition-colors hover:bg-slate-50/80">
                         <td className="table-td font-medium text-ink">
                           <div className="break-words">{client.display_name}</div>
                         </td>
-                        <td className="table-td whitespace-nowrap text-xs tabular">
+                        <td className="table-td w-[1%] whitespace-nowrap text-xs tabular">
                           {client.phone ? (
-                            <span className="font-medium text-ink">{client.phone}</span>
+                            <span className="font-mono font-medium text-ink">{client.phone}</span>
                           ) : (
                             <span className="text-ink-muted">Qeyd edilməyib</span>
                           )}
                         </td>
-                        <td className="table-td text-xs leading-relaxed text-ink-secondary">
+                        <td className="table-td max-w-[340px] text-xs leading-relaxed text-ink-secondary">
                           <p className="line-clamp-2 break-words" title={client.notes || undefined}>
                             {client.notes || '—'}
                           </p>
                         </td>
-                        <td className="table-td whitespace-nowrap text-xs text-ink-muted tabular">
+                        <td className="table-td hidden w-[1%] whitespace-nowrap text-xs text-ink-muted tabular xl:table-cell">
                           {formatBakuDateOnly(client.created_at)}
                         </td>
-                        <td className="table-td whitespace-nowrap text-right">
+                        <td className="table-td w-[1%] whitespace-nowrap text-right">
                           <div className="inline-flex shrink-0 items-center justify-end gap-1">
                             <button
                               type="button"
@@ -484,17 +485,17 @@ export function CrmPage() {
                                 setIsClientModalOpen(true);
                               }}
                               aria-label="Redaktə et"
-                              className="inline-flex h-9 w-9 items-center justify-center rounded-md text-ink-secondary hover:bg-slate-100 hover:text-ink"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-slate-100 hover:text-ink"
                             >
-                              <Pencil className="h-4 w-4" />
+                              <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
                             </button>
                             <button
                               type="button"
                               onClick={() => setClientToDelete(client)}
                               aria-label="Sil"
-                              className="inline-flex h-9 w-9 items-center justify-center rounded-md text-ink-muted hover:bg-status-danger-bg hover:text-status-danger"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger"
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
                             </button>
                           </div>
                         </td>

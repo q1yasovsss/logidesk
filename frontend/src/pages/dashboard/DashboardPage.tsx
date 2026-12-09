@@ -39,7 +39,7 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Mobile-only compact header (Desktop shows top utility bar) */}
+      {/* Mobile-only compact header (Desktop uses top utility bar) */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between lg:hidden">
         <div>
           <h1 className="page-title">Əməliyyat Paneli</h1>
@@ -48,78 +48,93 @@ export function DashboardPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           <Link to="/zayavka" className="btn-secondary !text-xs">
-            <FileText className="h-3.5 w-3.5" />
+            <FileText aria-hidden="true" className="h-3.5 w-3.5" />
             <span>Zayavka PDF</span>
           </Link>
           <Link to="/trips?new=1" className="btn-primary !text-xs">
-            <Plus className="h-3.5 w-3.5" />
+            <Plus aria-hidden="true" className="h-3.5 w-3.5" />
             <span>Yeni reys</span>
           </Link>
         </div>
       </div>
 
-      {/* KPI Cards Grid with Subtle Top Semantic Hairlines */}
+      {/* Unified Executive KPI Ledger Bar (Zero decorative rainbow bars) */}
       {summaryQuery.isLoading ? (
         <div className="panel flex items-center justify-center gap-2 py-12 text-xs text-ink-secondary">
-          <Loader2 className="h-4 w-4 animate-spin text-brand-navy" />
+          <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin text-brand-navy" />
           <span>Hesabat yüklənir...</span>
         </div>
       ) : (
         summary && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="panel grid grid-cols-1 divide-y divide-border overflow-hidden sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4 xl:divide-x">
             <Link
               to="/trips"
-              className="panel group relative flex flex-col justify-between overflow-hidden p-5 transition-all hover:border-slate-300"
+              className="group flex flex-col justify-between p-5 transition-colors hover:bg-slate-50/80 sm:border-b sm:border-r sm:border-border xl:border-b-0 xl:border-r-0"
             >
-              <span className="absolute inset-x-0 top-0 h-[2px] bg-brand-navy" />
               <div>
-                <div className="flex items-center justify-between text-xs font-medium text-ink-muted">
-                  <span>Aktiv reyslər</span>
-                  <ArrowRight className="h-3.5 w-3.5 text-ink-muted opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100" />
+                <div className="flex items-center justify-between gap-2 text-xs font-medium text-ink-muted">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-brand-navy" />
+                    <span>Aktiv reyslər</span>
+                  </span>
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 text-ink-muted opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100"
+                  />
                 </div>
-                <div className="mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-ink tabular">
+                <div className="mt-3 text-[28px] font-semibold leading-none tracking-[-0.03em] text-ink tabular">
                   {summary.active_trips_count}
                 </div>
               </div>
-              <div className="mt-4 border-t border-slate-100 pt-2.5 text-xs text-ink-secondary">
+              <div className="mt-3.5 text-xs text-ink-secondary">
                 Yükləmə, gömrük və yolda olan TIR-lar
               </div>
             </Link>
 
             <Link
               to="/trips?cmr=PENDING"
-              className="panel group relative flex flex-col justify-between overflow-hidden p-5 transition-all hover:border-slate-300"
+              className="group flex flex-col justify-between p-5 transition-colors hover:bg-slate-50/80 sm:border-b sm:border-border xl:border-b-0"
             >
-              <span className="absolute inset-x-0 top-0 h-[2px] bg-status-warning" />
               <div>
-                <div className="flex items-center justify-between text-xs font-medium text-ink-muted">
-                  <span>Gözlənilən möhürlü CMR</span>
-                  <ArrowRight className="h-3.5 w-3.5 text-ink-muted opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100" />
+                <div className="flex items-center justify-between gap-2 text-xs font-medium text-ink-muted">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                    <span>Gözlənilən möhürlü CMR</span>
+                  </span>
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 text-ink-muted opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100"
+                  />
                 </div>
-                <div className="mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-status-warning tabular">
+                <div className="mt-3 text-[28px] font-semibold leading-none tracking-[-0.03em] text-ink tabular">
                   {summary.pending_cmr_count}
                 </div>
               </div>
-              <div className="mt-4 border-t border-slate-100 pt-2.5 text-xs text-ink-secondary">
+              <div className="mt-3.5 text-xs text-ink-secondary">
                 Təhvil sənədi yüklənməyən reyslər
               </div>
             </Link>
 
             <Link
               to="/finance?currency=USD"
-              className="panel group relative flex flex-col justify-between overflow-hidden p-5 transition-all hover:border-slate-300"
+              className="group flex flex-col justify-between p-5 transition-colors hover:bg-slate-50/80 sm:border-r sm:border-border xl:border-r-0"
             >
-              <span className="absolute inset-x-0 top-0 h-[2px] bg-status-success" />
               <div>
-                <div className="flex items-center justify-between text-xs font-medium text-ink-muted">
-                  <span>Xalis marja (USD)</span>
-                  <ArrowRight className="h-3.5 w-3.5 text-ink-muted opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100" />
+                <div className="flex items-center justify-between gap-2 text-xs font-medium text-ink-muted">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+                    <span>Xalis marja (USD)</span>
+                  </span>
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 text-ink-muted opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100"
+                  />
                 </div>
-                <div className="mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-status-success tabular">
+                <div className="mt-3 text-[28px] font-semibold leading-none tracking-[-0.03em] text-status-success tabular">
                   {formatCurrency(summary.balances.USD.net_profit, 'USD')}
                 </div>
               </div>
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-slate-100 pt-2.5 text-xs text-ink-secondary tabular">
+              <div className="mt-3.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-ink-secondary tabular">
                 <span className="whitespace-nowrap">
                   Alacaq: {formatCurrency(summary.balances.USD.total_receivable, 'USD')}
                 </span>
@@ -133,19 +148,24 @@ export function DashboardPage() {
 
             <Link
               to="/finance?currency=AZN"
-              className="panel group relative flex flex-col justify-between overflow-hidden p-5 transition-all hover:border-slate-300"
+              className="group flex flex-col justify-between p-5 transition-colors hover:bg-slate-50/80"
             >
-              <span className="absolute inset-x-0 top-0 h-[2px] bg-brand-teal" />
               <div>
-                <div className="flex items-center justify-between text-xs font-medium text-ink-muted">
-                  <span>Xalis marja (AZN)</span>
-                  <ArrowRight className="h-3.5 w-3.5 text-ink-muted opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100" />
+                <div className="flex items-center justify-between gap-2 text-xs font-medium text-ink-muted">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-brand-teal" />
+                    <span>Xalis marja (AZN)</span>
+                  </span>
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 text-ink-muted opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100"
+                  />
                 </div>
-                <div className="mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-ink tabular">
+                <div className="mt-3 text-[28px] font-semibold leading-none tracking-[-0.03em] text-ink tabular">
                   {formatCurrency(summary.balances.AZN.net_profit, 'AZN')}
                 </div>
               </div>
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-slate-100 pt-2.5 text-xs text-ink-secondary tabular">
+              <div className="mt-3.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-ink-secondary tabular">
                 <span className="whitespace-nowrap">
                   Alacaq: {formatCurrency(summary.balances.AZN.total_receivable, 'AZN')}
                 </span>
@@ -162,7 +182,7 @@ export function DashboardPage() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Left 8 Columns: Active Trips & Driver Location Feed */}
         <div className="panel overflow-hidden lg:col-span-8">
-          <div className="flex items-center justify-between border-b border-border bg-slate-50/60 px-5 py-3.5">
+          <div className="flex items-center justify-between border-b border-border bg-slate-50/50 px-5 py-3.5">
             <div>
               <h2 className="text-sm font-semibold text-ink">
                 Son reyslər və sürücü məkan yeniləmələri
@@ -173,20 +193,20 @@ export function DashboardPage() {
             </div>
             <Link
               to="/trips"
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-medium text-brand-navy hover:bg-brand-navy-soft"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-medium text-brand-navy transition-colors hover:bg-brand-navy-soft"
             >
               <span>Hamısına bax</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
             </Link>
           </div>
 
           {tripsQuery.isLoading ? (
             <div className="flex items-center justify-center gap-2 py-14 text-xs text-ink-secondary">
-              <Loader2 className="h-4 w-4 animate-spin text-brand-navy" />
+              <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin text-brand-navy" />
               <span>Yüklənir...</span>
             </div>
           ) : trips.length > 0 ? (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-border">
               {trips.slice(0, 6).map((trip) => {
                 const isCmrDone = trip.cmr_status === 'RECEIVED';
                 const hasProblem = Boolean(trip.latest_location?.is_problem);
@@ -195,37 +215,37 @@ export function DashboardPage() {
                   <Link
                     key={trip.id}
                     to={`/trips?select=${trip.id}`}
-                    className={`group flex items-start justify-between gap-4 border-l-2 px-5 py-4 transition-colors hover:bg-slate-50/90 ${
+                    className={`group flex items-start justify-between gap-4 border-l-2 px-5 py-3.5 transition-colors hover:bg-slate-50/80 ${
                       hasProblem ? 'border-l-status-danger' : 'border-l-transparent'
                     }`}
                   >
-                    <div className="min-w-0 flex-1 space-y-2">
+                    <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs font-semibold text-ink-muted tabular">
+                        <span className="font-mono text-[11px] font-semibold text-ink-muted tabular">
                           {trip.trip_code}
                         </span>
                         <span className="text-sm font-semibold text-ink">
                           {trip.origin.split(',')[0]} → {trip.destination.split(',')[0]}
                         </span>
-                        <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded border border-border bg-canvas px-2 py-0.5 text-[11px] font-medium text-ink-secondary">
+                        <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-border bg-canvas px-2 py-0.5 text-[11px] font-medium text-ink-secondary">
                           {TRIP_STATUS_LABELS[trip.status]}
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-secondary">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-secondary">
                         <span className="font-medium text-ink">{trip.driver_name}</span>
                         <span className="plate-tag">{trip.truck_plate}</span>
-                        <span className="truncate text-ink-muted">Müştəri: {trip.client_name}</span>
+                        <span className="truncate text-ink-muted">{trip.client_name}</span>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 pt-0.5 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-0.5 text-xs">
                         {trip.latest_location ? (
                           <span
                             className={`inline-flex items-center gap-1.5 font-medium ${
                               hasProblem ? 'text-status-danger' : 'text-brand-teal'
                             }`}
                           >
-                            <MapPin className="h-3.5 w-3.5 shrink-0" />
+                            <MapPin aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
                             <span>
                               {formatBakuTimeOnly(trip.latest_location.created_at)} —{' '}
                               {trip.latest_location.location_label} (
@@ -247,8 +267,9 @@ export function DashboardPage() {
                           title={CMR_STATUS_LABELS[trip.cmr_status]}
                         >
                           <span
+                            aria-hidden="true"
                             className={`h-1.5 w-1.5 rounded-full ${
-                              isCmrDone ? 'bg-status-success' : 'bg-status-warning'
+                              isCmrDone ? 'bg-emerald-600' : 'bg-amber-500'
                             }`}
                           />
                           <span>{CMR_SHORT_LABELS[trip.cmr_status]}</span>
@@ -256,7 +277,10 @@ export function DashboardPage() {
                       </div>
                     </div>
 
-                    <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-ink-secondary" />
+                    <ChevronRight
+                      aria-hidden="true"
+                      className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-ink-secondary"
+                    />
                   </Link>
                 );
               })}
@@ -272,12 +296,13 @@ export function DashboardPage() {
         <div className="space-y-4 lg:col-span-4">
           {/* Overdue Receivables */}
           <div className="panel overflow-hidden">
-            <div className="flex items-center justify-between border-b border-border bg-slate-50/60 px-4 py-3">
+            <div className="flex items-center justify-between border-b border-border bg-slate-50/50 px-4 py-3">
               <div className="flex items-center gap-2">
+                <span aria-hidden="true" className="h-2 w-2 rounded-full bg-red-600" />
                 <h2 className="section-kicker">Vaxtı keçmiş alacaqlar</h2>
                 {overdueTrips.length > 0 && (
-                  <span className="rounded-full bg-status-danger-bg px-1.5 py-0.5 text-[10px] font-semibold text-status-danger ring-1 ring-inset ring-status-danger-border tabular">
-                    {overdueTrips.length}
+                  <span className="font-mono text-[11px] font-semibold text-status-danger tabular">
+                    ({overdueTrips.length})
                   </span>
                 )}
               </div>
@@ -287,26 +312,28 @@ export function DashboardPage() {
             </div>
 
             {overdueTrips.length > 0 ? (
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-border">
                 {overdueTrips.map((t) => {
                   const remaining = t.client_price - (t.client_paid_amount || 0);
                   return (
                     <Link
                       key={t.id}
                       to={`/finance?trip=${t.id}`}
-                      className="block px-4 py-3.5 transition-colors hover:bg-slate-50"
+                      className="block px-4 py-3 transition-colors hover:bg-slate-50/80"
                     >
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="min-w-0 truncate font-semibold text-ink">
+                        <span className="min-w-0 truncate font-medium text-ink">
                           {t.client_name}
                         </span>
                         <span className="shrink-0 whitespace-nowrap font-semibold text-status-danger tabular">
                           {formatCurrency(remaining, t.client_currency)}
                         </span>
                       </div>
-                      <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-ink-muted tabular">
-                        <span>{t.trip_code}</span>
-                        <span>Son tarix: {formatBakuDateOnly(t.payment_due_date)}</span>
+                      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] text-ink-muted tabular">
+                        <span className="shrink-0 whitespace-nowrap font-mono">{t.trip_code}</span>
+                        <span className="whitespace-nowrap">
+                          Son tarix: {formatBakuDateOnly(t.payment_due_date)}
+                        </span>
                       </div>
                     </Link>
                   );
@@ -321,12 +348,13 @@ export function DashboardPage() {
 
           {/* Pending CMR Queue */}
           <div className="panel overflow-hidden">
-            <div className="flex items-center justify-between border-b border-border bg-slate-50/60 px-4 py-3">
+            <div className="flex items-center justify-between border-b border-border bg-slate-50/50 px-4 py-3">
               <div className="flex items-center gap-2">
+                <span aria-hidden="true" className="h-2 w-2 rounded-full bg-amber-500" />
                 <h2 className="section-kicker">CMR gözləyən reyslər</h2>
                 {pendingCmrTrips.length > 0 && (
-                  <span className="rounded-full bg-status-warning-bg px-1.5 py-0.5 text-[10px] font-semibold text-status-warning ring-1 ring-inset ring-status-warning-border tabular">
-                    {pendingCmrTrips.length}
+                  <span className="font-mono text-[11px] font-semibold text-status-warning tabular">
+                    ({pendingCmrTrips.length})
                   </span>
                 )}
               </div>
@@ -339,12 +367,12 @@ export function DashboardPage() {
             </div>
 
             {pendingCmrTrips.length > 0 ? (
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-border">
                 {pendingCmrTrips.slice(0, 4).map((t) => (
                   <Link
                     key={t.id}
                     to={`/trips?select=${t.id}`}
-                    className="block px-4 py-3.5 transition-colors hover:bg-slate-50"
+                    className="block px-4 py-3 transition-colors hover:bg-slate-50/80"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="min-w-0 truncate font-medium text-ink">
