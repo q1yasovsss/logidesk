@@ -111,10 +111,8 @@ export function FinancePage() {
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-ink">
-            Kassa və Maliyyə Uçotu
-          </h1>
-          <p className="mt-0.5 text-xs text-ink-secondary">
+          <h1 className="page-title">Kassa və Maliyyə Uçotu</h1>
+          <p className="page-subtitle">
             USD və AZN üzrə müstəqil balanslar, müştəri alacaqları, sürücü avansları və ödəniş jurnalı
           </p>
         </div>
@@ -141,33 +139,40 @@ export function FinancePage() {
             {(['USD', 'AZN'] as const).map((curr) => {
               const bal = summary.balances[curr];
               return (
-                <div key={curr} className="panel overflow-hidden">
-                  <div className="flex items-center justify-between border-b border-border bg-slate-50/80 px-4 py-2.5">
+                <div key={curr} className="panel relative overflow-hidden">
+                  <span
+                    className={`absolute inset-x-0 top-0 h-[2px] ${
+                      curr === 'USD' ? 'bg-brand-navy' : 'bg-brand-teal'
+                    }`}
+                  />
+                  <div className="flex items-center justify-between border-b border-border bg-slate-50/70 px-4 py-2.5">
                     <span className="text-xs font-semibold tracking-wide text-ink">
                       {curr === 'USD' ? 'USD ($) Valyuta Balansı' : 'AZN (₼) Valyuta Balansı'}
                     </span>
-                    <span className="font-mono text-xs font-semibold text-ink-muted">{curr}</span>
+                    <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-secondary ring-1 ring-inset ring-border">
+                      {curr}
+                    </span>
                   </div>
 
-                  <div className="grid grid-cols-2 divide-x divide-y divide-border sm:grid-cols-4 sm:divide-y-0">
+                  <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 sm:grid-cols-4 sm:divide-y-0">
                     <div className="p-4">
-                      <div className="text-[11px] text-ink-muted">Müştəri alacağı</div>
-                      <div className="mt-1.5 text-base font-semibold text-ink tabular">
+                      <div className="text-[11px] font-medium text-ink-muted">Müştəri alacağı</div>
+                      <div className="mt-1.5 text-lg font-semibold tracking-tight text-ink tabular">
                         {formatCurrency(bal.total_receivable, curr)}
                       </div>
                     </div>
 
                     <div className="p-4">
-                      <div className="text-[11px] text-ink-muted">Sürücü borcu</div>
-                      <div className="mt-1.5 text-base font-semibold text-ink tabular">
+                      <div className="text-[11px] font-medium text-ink-muted">Sürücü borcu</div>
+                      <div className="mt-1.5 text-lg font-semibold tracking-tight text-ink tabular">
                         {formatCurrency(bal.total_payable, curr)}
                       </div>
                     </div>
 
                     <div className="p-4">
-                      <div className="text-[11px] text-ink-muted">Gecikən alacaq</div>
+                      <div className="text-[11px] font-medium text-ink-muted">Gecikən alacaq</div>
                       <div
-                        className={`mt-1.5 text-base font-semibold tabular ${
+                        className={`mt-1.5 text-lg font-semibold tracking-tight tabular ${
                           bal.overdue_receivable > 0 ? 'text-status-danger' : 'text-ink-muted'
                         }`}
                       >
@@ -176,8 +181,8 @@ export function FinancePage() {
                     </div>
 
                     <div className="p-4">
-                      <div className="text-[11px] text-ink-muted">Xalis marja</div>
-                      <div className="mt-1.5 text-base font-semibold text-status-success tabular">
+                      <div className="text-[11px] font-medium text-ink-muted">Xalis marja</div>
+                      <div className="mt-1.5 text-lg font-semibold tracking-tight text-status-success tabular">
                         {formatCurrency(bal.net_profit, curr)}
                       </div>
                     </div>
@@ -245,68 +250,90 @@ export function FinancePage() {
         </div>
       )}
 
-      {/* Ledger Filters */}
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-        <select
-          value={currencyFilter}
-          onChange={(e) => setCurrencyFilter(e.target.value as CurrencyCode | '')}
-          className="input-field"
-        >
-          <option value="">Bütün valyutalar</option>
-          <option value="USD">Yalnız USD ($)</option>
-          <option value="AZN">Yalnız AZN (₼)</option>
-        </select>
+      {/* Unified Ledger Card (Filters + Payments Table) */}
+      <div className="panel overflow-hidden">
+        <div className="border-b border-border bg-slate-50/60 p-3.5">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+            <select
+              value={currencyFilter}
+              onChange={(e) => setCurrencyFilter(e.target.value as CurrencyCode | '')}
+              className="input-field bg-white"
+            >
+              <option value="">Bütün valyutalar</option>
+              <option value="USD">Yalnız USD ($)</option>
+              <option value="AZN">Yalnız AZN (₼)</option>
+            </select>
 
-        <select
-          value={directionFilter}
-          onChange={(e) => setDirectionFilter(e.target.value as PaymentDirection | '')}
-          className="input-field"
-        >
-          <option value="">Bütün əməliyyatlar</option>
-          <option value="INCOMING_CLIENT">Müştəridən mədaxil</option>
-          <option value="OUTGOING_DRIVER">Sürücüyə məxaric</option>
-        </select>
+            <select
+              value={directionFilter}
+              onChange={(e) => setDirectionFilter(e.target.value as PaymentDirection | '')}
+              className="input-field bg-white"
+            >
+              <option value="">Bütün əməliyyatlar</option>
+              <option value="INCOMING_CLIENT">Müştəridən mədaxil</option>
+              <option value="OUTGOING_DRIVER">Sürücüyə məxaric</option>
+            </select>
 
-        <select
-          value={tripFilter}
-          onChange={(e) => setTripFilter(e.target.value)}
-          className="input-field"
-        >
-          <option value="">Bütün reyslər</option>
-          {trips.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.trip_code} ({t.origin.split(',')[0]} → {t.destination.split(',')[0]})
-            </option>
-          ))}
-        </select>
+            <select
+              value={tripFilter}
+              onChange={(e) => setTripFilter(e.target.value)}
+              className="input-field bg-white"
+            >
+              <option value="">Bütün reyslər</option>
+              {trips.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.trip_code} ({t.origin.split(',')[0]} → {t.destination.split(',')[0]})
+                </option>
+              ))}
+            </select>
 
-        <input
-          type="date"
-          value={fromDate}
-          onChange={(e) => setFromDate(e.target.value)}
-          aria-label="Başlanğıc tarix"
-          className="input-field text-xs tabular"
-        />
+            <input
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              aria-label="Başlanğıc tarix"
+              className="input-field bg-white text-xs tabular"
+            />
 
-        <input
-          type="date"
-          value={toDate}
-          onChange={(e) => setToDate(e.target.value)}
-          aria-label="Son tarix"
-          className="input-field text-xs tabular"
-        />
-      </div>
+            <input
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              aria-label="Son tarix"
+              className="input-field bg-white text-xs tabular"
+            />
+          </div>
 
-      {/* Payments Journal Table / Mobile Rows */}
-      {paymentsQuery.isLoading ? (
-        <div className="panel flex items-center justify-center gap-2 py-14 text-xs text-ink-secondary">
-          <Loader2 className="h-4 w-4 animate-spin text-brand-navy" />
-          <span>Ödənişlər yüklənir...</span>
+          {(currencyFilter || directionFilter || tripFilter || fromDate || toDate) && (
+            <div className="mt-2.5 flex items-center justify-between text-xs">
+              <span className="text-ink-muted tabular">{payments.length} ödəniş qeydi</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrencyFilter('');
+                  setDirectionFilter('');
+                  setTripFilter('');
+                  setFromDate('');
+                  setToDate('');
+                }}
+                className="font-medium text-brand-navy hover:underline"
+              >
+                Filtrləri sıfırla
+              </button>
+            </div>
+          )}
         </div>
-      ) : payments.length > 0 ? (
-        <>
-          <div className="table-wrap hidden md:block">
-            <table className="w-full min-w-[740px] table-fixed border-collapse">
+
+        {/* Payments Journal Table / Mobile Rows */}
+        {paymentsQuery.isLoading ? (
+          <div className="flex items-center justify-center gap-2 py-14 text-xs text-ink-secondary">
+            <Loader2 className="h-4 w-4 animate-spin text-brand-navy" />
+            <span>Ödənişlər yüklənir...</span>
+          </div>
+        ) : payments.length > 0 ? (
+          <>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[740px] table-fixed border-collapse">
               <thead>
                 <tr>
                   <th className="table-th w-[12%]">Tarix</th>
@@ -385,11 +412,11 @@ export function FinancePage() {
             </table>
           </div>
 
-          <div className="space-y-2.5 md:hidden">
+          <div className="divide-y divide-border md:hidden">
             {payments.map((p) => {
               const isIncoming = p.direction === 'INCOMING_CLIENT';
               return (
-                <div key={p.id} className="panel p-4">
+                <div key={p.id} className="p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="text-sm font-semibold text-ink">{p.counterparty_name}</div>
@@ -426,10 +453,11 @@ export function FinancePage() {
           </div>
         </>
       ) : (
-        <div className="panel py-14 text-center text-xs text-ink-muted">
+        <div className="py-14 text-center text-xs text-ink-muted">
           Seçilmiş filtr üzrə ödəniş əməliyyatı tapılmadı.
         </div>
       )}
+      </div>
 
       {/* Create Payment Modal */}
       {modalPreset !== null && (

@@ -105,8 +105,8 @@ export function CrmPage() {
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-ink">Baza və Kontaktlar</h1>
-          <p className="mt-0.5 text-xs text-ink-secondary">
+          <h1 className="page-title">Baza və Kontaktlar</h1>
+          <p className="page-subtitle">
             Sürücü heyəti, sənəd qalereyası və yük yiyələrinin qeydiyyatı
           </p>
         </div>
@@ -173,53 +173,59 @@ export function CrmPage() {
          ==================================================================== */}
       {activeTab === 'DRIVERS' && (
         <div className="space-y-4">
-          {/* Toolbar */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative w-full sm:max-w-sm">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
-              <input
-                type="search"
-                value={driverSearch}
-                onChange={(e) => setDriverSearch(e.target.value)}
-                placeholder="Ad, maşın nömrəsi və ya telefon..."
-                className="input-field pl-9"
-              />
+          {/* Unified Toolbar + Table Card */}
+          <div className="panel overflow-hidden">
+            <div className="table-toolbar">
+              <div className="relative w-full sm:max-w-sm">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+                <input
+                  type="search"
+                  value={driverSearch}
+                  onChange={(e) => setDriverSearch(e.target.value)}
+                  placeholder="Ad, maşın nömrəsi və ya telefon..."
+                  className="input-field bg-white pl-9"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="hidden text-xs text-ink-muted tabular sm:inline">
+                  {drivers.length} sürücü
+                </span>
+                <div className="inline-flex rounded-md border border-border bg-surface p-0.5">
+                  {(
+                    [
+                      { value: '', label: 'Hamısı' },
+                      { value: 'EXTERNAL', label: 'Kənar' },
+                      { value: 'OWN', label: 'Şəxsi' },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => setDriverTypeFilter(item.value)}
+                      className={`h-[34px] rounded px-3 text-xs font-medium transition-colors ${
+                        driverTypeFilter === item.value
+                          ? 'bg-brand-navy text-white'
+                          : 'text-ink-secondary hover:text-ink'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
 
-            <div className="inline-flex rounded-md border border-border bg-surface p-0.5">
-              {(
-                [
-                  { value: '', label: 'Hamısı' },
-                  { value: 'EXTERNAL', label: 'Kənar' },
-                  { value: 'OWN', label: 'Şəxsi' },
-                ] as const
-              ).map((item) => (
-                <button
-                  key={item.label}
-                  type="button"
-                  onClick={() => setDriverTypeFilter(item.value)}
-                  className={`min-h-[38px] rounded px-3 text-xs font-medium transition-colors ${
-                    driverTypeFilter === item.value
-                      ? 'bg-brand-navy text-white'
-                      : 'text-ink-secondary hover:text-ink'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {driversQuery.isLoading ? (
-            <div className="panel flex items-center justify-center gap-2 py-14 text-xs text-ink-secondary">
-              <Loader2 className="h-4 w-4 animate-spin text-brand-navy" />
-              <span>Yüklənir...</span>
-            </div>
-          ) : drivers.length > 0 ? (
-            <>
-              {/* Desktop Data Table */}
-              <div className="table-wrap hidden md:block">
-                <table className="w-full min-w-[780px] table-fixed border-collapse">
+            {driversQuery.isLoading ? (
+              <div className="flex items-center justify-center gap-2 py-14 text-xs text-ink-secondary">
+                <Loader2 className="h-4 w-4 animate-spin text-brand-navy" />
+                <span>Yüklənir...</span>
+              </div>
+            ) : drivers.length > 0 ? (
+              <>
+                {/* Desktop Data Table */}
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="w-full min-w-[780px] table-fixed border-collapse">
                   <thead>
                     <tr>
                       <th className="table-th w-[26%]">Sürücü / Əlaqə</th>
@@ -329,12 +335,12 @@ export function CrmPage() {
                 </table>
               </div>
 
-              {/* Mobile Compact Rows */}
-              <div className="space-y-2.5 md:hidden">
-                {drivers.map((driver) => {
-                  const isExternal = driver.driver_type === 'EXTERNAL';
-                  return (
-                    <div key={driver.id} className="panel p-4">
+                {/* Mobile Compact Rows */}
+                <div className="divide-y divide-border md:hidden">
+                  {drivers.map((driver) => {
+                    const isExternal = driver.driver_type === 'EXTERNAL';
+                    return (
+                      <div key={driver.id} className="p-4">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
                           <div className="truncate font-semibold text-ink">{driver.full_name}</div>
@@ -394,16 +400,17 @@ export function CrmPage() {
                     </div>
                   );
                 })}
+                </div>
+              </>
+            ) : (
+              <div className="py-14 text-center">
+                <p className="text-sm font-medium text-ink">Sürücü tapılmadı</p>
+                <p className="mt-1 text-xs text-ink-muted">
+                  Axtarış filtrini təmizləyin və ya bazaya yeni sürücü əlavə edin.
+                </p>
               </div>
-            </>
-          ) : (
-            <div className="panel py-14 text-center">
-              <p className="text-sm font-medium text-ink">Sürücü tapılmadı</p>
-              <p className="mt-1 text-xs text-ink-muted">
-                Axtarış filtrini təmizləyin və ya bazaya yeni sürücü əlavə edin.
-              </p>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       )}
 
@@ -411,27 +418,32 @@ export function CrmPage() {
           CLIENTS VIEW
          ==================================================================== */}
       {activeTab === 'CLIENTS' && (
-        <div className="space-y-4">
-          <div className="relative w-full sm:max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
-            <input
-              type="search"
-              value={clientSearch}
-              onChange={(e) => setClientSearch(e.target.value)}
-              placeholder="Yük yiyəsinin adı və ya qeyd..."
-              className="input-field pl-9"
-            />
+        <div className="panel overflow-hidden">
+          <div className="table-toolbar">
+            <div className="relative w-full sm:max-w-sm">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+              <input
+                type="search"
+                value={clientSearch}
+                onChange={(e) => setClientSearch(e.target.value)}
+                placeholder="Yük yiyəsinin adı və ya qeyd..."
+                className="input-field bg-white pl-9"
+              />
+            </div>
+            <span className="hidden text-xs text-ink-muted tabular sm:inline">
+              {clients.length} yük yiyəsi
+            </span>
           </div>
 
           {clientsQuery.isLoading ? (
-            <div className="panel flex items-center justify-center gap-2 py-14 text-xs text-ink-secondary">
+            <div className="flex items-center justify-center gap-2 py-14 text-xs text-ink-secondary">
               <Loader2 className="h-4 w-4 animate-spin text-brand-navy" />
               <span>Yüklənir...</span>
             </div>
           ) : clients.length > 0 ? (
             <>
               {/* Desktop Table */}
-              <div className="table-wrap hidden md:block">
+              <div className="hidden overflow-x-auto md:block">
                 <table className="w-full min-w-[740px] table-fixed border-collapse">
                   <thead>
                     <tr>
@@ -493,9 +505,9 @@ export function CrmPage() {
               </div>
 
               {/* Mobile Rows */}
-              <div className="space-y-2.5 md:hidden">
+              <div className="divide-y divide-border md:hidden">
                 {clients.map((client) => (
-                  <div key={client.id} className="panel p-4">
+                  <div key={client.id} className="p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="font-semibold text-ink">{client.display_name}</div>
@@ -534,7 +546,7 @@ export function CrmPage() {
               </div>
             </>
           ) : (
-            <div className="panel py-14 text-center">
+            <div className="py-14 text-center">
               <p className="text-sm font-medium text-ink">Yük yiyəsi tapılmadı</p>
               <p className="mt-1 text-xs text-ink-muted">
                 Tanınma adı ilə (telefon nömrəsi olmadan belə) müştəri əlavə edə bilərsiniz.

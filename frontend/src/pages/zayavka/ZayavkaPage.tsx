@@ -294,15 +294,13 @@ export function ZayavkaPage() {
       {/* Top Bar: Title + Language Toggle + Export Actions */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-ink">
-            Zayavka və Müqavilə Generatoru
-          </h1>
-          <p className="mt-0.5 text-xs text-ink-secondary">
+          <h1 className="page-title">Zayavka və Müqavilə Generatoru</h1>
+          <p className="page-subtitle">
             Real daşıma şablonunu və sənəd dilini (AZ / RU) seçin, məlumatlar PDF-ə avtomatik köçürülür
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
           {/* 2-Language Segmented Switch: AZ | RU */}
           <div
             role="group"
@@ -311,25 +309,27 @@ export function ZayavkaPage() {
           >
             <button
               type="button"
+              title="Azərbaycan dili"
               onClick={() => handleLanguageSwitch('az')}
-              className={`min-h-[38px] whitespace-nowrap rounded px-3 text-xs font-semibold transition-colors ${
+              className={`h-[34px] whitespace-nowrap rounded px-3 text-xs font-semibold transition-colors ${
                 form.lang === 'az'
                   ? 'bg-brand-navy text-white'
                   : 'text-ink-secondary hover:text-ink'
               }`}
             >
-              Azərbaycan (AZ)
+              AZ
             </button>
             <button
               type="button"
+              title="Русский язык"
               onClick={() => handleLanguageSwitch('ru')}
-              className={`min-h-[38px] whitespace-nowrap rounded px-3 text-xs font-semibold transition-colors ${
+              className={`h-[34px] whitespace-nowrap rounded px-3 text-xs font-semibold transition-colors ${
                 form.lang === 'ru'
                   ? 'bg-brand-navy text-white'
                   : 'text-ink-secondary hover:text-ink'
               }`}
             >
-              Русский (RU)
+              RU
             </button>
           </div>
 
@@ -344,7 +344,7 @@ export function ZayavkaPage() {
             type="button"
             disabled={isUploadingStamp}
             onClick={() => stampInputRef.current?.click()}
-            className="btn-secondary !text-xs"
+            className="btn-secondary !h-[38px] !px-3 !text-xs"
           >
             {isUploadingStamp ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -358,17 +358,17 @@ export function ZayavkaPage() {
             type="button"
             disabled={isGenerating}
             onClick={handleSharePdf}
-            className="btn-accent !text-xs"
+            className="btn-accent !h-[38px] !px-3 !text-xs"
           >
             <Share2 className="h-3.5 w-3.5" />
-            <span>WhatsApp-a paylaş</span>
+            <span>Paylaş</span>
           </button>
 
           <button
             type="button"
             disabled={isGenerating}
             onClick={handleDownloadPdf}
-            className="btn-primary !text-xs"
+            className="btn-primary !h-[38px] !px-3.5 !text-xs"
           >
             {isGenerating ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -967,18 +967,22 @@ export function ZayavkaPage() {
           </section>
         </div>
 
-        {/* Right: Sticky Live A4 Document Preview */}
-        <div className="xl:sticky xl:top-6 xl:col-span-7">
-          <div className="mb-2 flex items-center justify-between text-xs text-ink-muted">
-            <span>
-              Canlı A4 önizləmə —{' '}
-              <strong className="text-ink">
-                {TEMPLATE_META[form.template].titleAz} ({form.lang.toUpperCase()})
-              </strong>
-            </span>
-            <span>Çap və PDF formatı</span>
+        {/* Right: Sticky Live A4 Document Stage */}
+        <div className="xl:sticky xl:top-20 xl:col-span-7">
+          <div className="rounded-lg border border-border bg-slate-100/90 p-3 sm:p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+              <span>
+                Canlı A4 önizləmə —{' '}
+                <strong className="font-semibold text-ink">
+                  {TEMPLATE_META[form.template].titleAz} ({form.lang.toUpperCase()})
+                </strong>
+              </span>
+              <span className="rounded bg-white px-2 py-0.5 text-[11px] font-medium text-ink-secondary ring-1 ring-inset ring-border">
+                A4 • Çap və PDF formatı
+              </span>
+            </div>
+            <ZayavkaPreviewSheet data={form} />
           </div>
-          <ZayavkaPreviewSheet data={form} />
         </div>
       </div>
     </div>

@@ -130,8 +130,8 @@ export function TripsPage() {
       {/* Page Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-ink">Reyslər və CMR Təqibi</h1>
-          <p className="mt-0.5 text-xs text-ink-secondary">
+          <h1 className="page-title">Reyslər və CMR Təqibi</h1>
+          <p className="page-subtitle">
             Aktiv yükdaşımalar, 1-klik status yeniləməsi, möhürlü CMR və sürücü lokasiyaları
           </p>
         </div>
@@ -146,64 +146,85 @@ export function TripsPage() {
         </button>
       </div>
 
-      {/* Filter Bar */}
-      <div className="grid grid-cols-1 items-start gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Kod, marşrut, sürücü..."
-            className="input-field pl-9"
-          />
+      {/* Unified Filter Toolbar + Table Container */}
+      <div className="panel overflow-hidden">
+        <div className="border-b border-border bg-slate-50/60 p-3.5">
+          <div className="grid grid-cols-1 items-start gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Kod, marşrut, sürücü..."
+                className="input-field bg-white pl-9"
+              />
+            </div>
+
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as TripStatus | '')}
+              className="input-field bg-white"
+            >
+              <option value="">Bütün statuslar</option>
+              {STATUS_OPTIONS.map((st) => (
+                <option key={st} value={st}>
+                  {TRIP_STATUS_LABELS[st]}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={cmrFilter}
+              onChange={(e) => setCmrFilter(e.target.value as CmrStatus | '')}
+              className="input-field bg-white"
+            >
+              <option value="">Bütün CMR-lər</option>
+              <option value="PENDING">CMR gözlənilir</option>
+              <option value="RECEIVED">CMR alındı</option>
+            </select>
+
+            <select
+              value={driverTypeFilter}
+              onChange={(e) => setDriverTypeFilter(e.target.value as DriverType | '')}
+              className="input-field bg-white"
+            >
+              <option value="">Bütün sürücülər</option>
+              <option value="EXTERNAL">Kənar sürücülər</option>
+              <option value="OWN">Şəxsi sürücülər</option>
+            </select>
+          </div>
+
+          {(search || statusFilter || cmrFilter || driverTypeFilter) && (
+            <div className="mt-2.5 flex items-center justify-between text-xs">
+              <span className="text-ink-muted tabular">{trips.length} reys tapıldı</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('');
+                  setStatusFilter('');
+                  setCmrFilter('');
+                  setDriverTypeFilter('');
+                }}
+                className="font-medium text-brand-navy hover:underline"
+              >
+                Filtrləri sıfırla
+              </button>
+            </div>
+          )}
         </div>
 
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as TripStatus | '')}
-          className="input-field"
-        >
-          <option value="">Bütün statuslar</option>
-          {STATUS_OPTIONS.map((st) => (
-            <option key={st} value={st}>
-              {TRIP_STATUS_LABELS[st]}
-            </option>
-          ))}
-        </select>
-
-        <select
-          value={cmrFilter}
-          onChange={(e) => setCmrFilter(e.target.value as CmrStatus | '')}
-          className="input-field"
-        >
-          <option value="">Bütün CMR-lər</option>
-          <option value="PENDING">CMR gözlənilir</option>
-          <option value="RECEIVED">CMR alındı</option>
-        </select>
-
-        <select
-          value={driverTypeFilter}
-          onChange={(e) => setDriverTypeFilter(e.target.value as DriverType | '')}
-          className="input-field"
-        >
-          <option value="">Bütün sürücülər</option>
-          <option value="EXTERNAL">Kənar sürücülər</option>
-          <option value="OWN">Şəxsi sürücülər</option>
-        </select>
-      </div>
-
-      {/* Trips Table / Mobile List */}
-      {tripsQuery.isLoading ? (
-        <div className="panel flex items-center justify-center gap-2 py-16 text-xs text-ink-secondary">
-          <Loader2 className="h-4 w-4 animate-spin text-brand-navy" />
-          <span>Yüklənir...</span>
-        </div>
-      ) : trips.length > 0 ? (
-        <>
-          {/* Desktop Table */}
-          <div className="table-wrap hidden lg:block">
-            <table className="w-full min-w-[820px] table-fixed border-collapse">
+        {/* Trips Table / Mobile List */}
+        {tripsQuery.isLoading ? (
+          <div className="flex items-center justify-center gap-2 py-16 text-xs text-ink-secondary">
+            <Loader2 className="h-4 w-4 animate-spin text-brand-navy" />
+            <span>Yüklənir...</span>
+          </div>
+        ) : trips.length > 0 ? (
+          <>
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto lg:block">
+              <table className="w-full min-w-[820px] table-fixed border-collapse">
               <thead>
                 <tr>
                   <th className="table-th w-[21%]">Reys / Marşrut</th>
@@ -361,12 +382,12 @@ export function TripsPage() {
           </div>
 
           {/* Mobile / Tablet Rows */}
-          <div className="space-y-3 lg:hidden">
+          <div className="divide-y divide-border lg:hidden">
             {trips.map((trip) => {
               const isCmrDone = trip.cmr_status === 'RECEIVED';
 
               return (
-                <div key={trip.id} className="panel p-4">
+                <div key={trip.id} className="p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <span className="font-mono text-xs font-semibold text-ink-muted tabular">
@@ -451,13 +472,14 @@ export function TripsPage() {
           </div>
         </>
       ) : (
-        <div className="panel py-16 text-center">
+        <div className="py-16 text-center">
           <p className="text-sm font-medium text-ink">Reys tapılmadı</p>
           <p className="mt-1 text-xs text-ink-muted">
             Filtrləri sıfırlayın və ya yeni yükdaşıma reysi əlavə edin.
           </p>
         </div>
       )}
+      </div>
 
       {/* Create Modal */}
       {isCreateOpen && (
