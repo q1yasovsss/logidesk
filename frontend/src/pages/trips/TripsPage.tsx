@@ -147,14 +147,14 @@ export function TripsPage() {
       </div>
 
       {/* Filter Bar */}
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 items-start gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Kod, marşrut, sürücü, nömrə..."
+            placeholder="Kod, marşrut, sürücü..."
             className="input-field pl-9"
           />
         </div>
@@ -164,7 +164,7 @@ export function TripsPage() {
           onChange={(e) => setStatusFilter(e.target.value as TripStatus | '')}
           className="input-field"
         >
-          <option value="">Bütün reys statusları</option>
+          <option value="">Bütün statuslar</option>
           {STATUS_OPTIONS.map((st) => (
             <option key={st} value={st}>
               {TRIP_STATUS_LABELS[st]}
@@ -177,9 +177,9 @@ export function TripsPage() {
           onChange={(e) => setCmrFilter(e.target.value as CmrStatus | '')}
           className="input-field"
         >
-          <option value="">Bütün CMR vəziyyətləri</option>
-          <option value="PENDING">Möhürlü CMR gözlənilir</option>
-          <option value="RECEIVED">Təhvil sənədi (CMR) alındı</option>
+          <option value="">Bütün CMR-lər</option>
+          <option value="PENDING">CMR gözlənilir</option>
+          <option value="RECEIVED">CMR alındı</option>
         </select>
 
         <select
@@ -187,7 +187,7 @@ export function TripsPage() {
           onChange={(e) => setDriverTypeFilter(e.target.value as DriverType | '')}
           className="input-field"
         >
-          <option value="">Bütün sürücü kateqoriyaları</option>
+          <option value="">Bütün sürücülər</option>
           <option value="EXTERNAL">Kənar sürücülər</option>
           <option value="OWN">Şəxsi sürücülər</option>
         </select>
@@ -202,16 +202,16 @@ export function TripsPage() {
       ) : trips.length > 0 ? (
         <>
           {/* Desktop Table */}
-          <div className="panel hidden overflow-x-auto lg:block">
-            <table className="w-full border-collapse">
+          <div className="table-wrap hidden lg:block">
+            <table className="w-full min-w-[820px] table-fixed border-collapse">
               <thead>
                 <tr>
-                  <th className="table-th">Reys / Marşrut</th>
-                  <th className="table-th">Sürücü / Nəqliyyat</th>
-                  <th className="table-th">Müştəri / Marja</th>
-                  <th className="table-th">Status</th>
-                  <th className="table-th">CMR və Son Məkan</th>
-                  <th className="table-th text-right">Əməliyyat</th>
+                  <th className="table-th w-[21%]">Reys / Marşrut</th>
+                  <th className="table-th w-[17%]">Sürücü</th>
+                  <th className="table-th w-[17%]">Müştəri / Marja</th>
+                  <th className="table-th w-[14%]">Status</th>
+                  <th className="table-th w-[19%]">CMR / Məkan</th>
+                  <th className="table-th w-[12%] text-right">Əməliyyat</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -220,7 +220,7 @@ export function TripsPage() {
                   const isCmrDone = trip.cmr_status === 'RECEIVED';
 
                   return (
-                    <tr key={trip.id} className="hover:bg-slate-50/70">
+                    <tr key={trip.id} className="transition-colors hover:bg-slate-50/70">
                       <td className="table-td">
                         <div className="font-mono text-xs font-semibold text-ink-muted tabular">
                           {trip.trip_code}
@@ -232,17 +232,17 @@ export function TripsPage() {
                         >
                           {trip.origin.split(',')[0]} → {trip.destination.split(',')[0]}
                         </button>
-                        <div className="text-xs text-ink-muted">
+                        <div className="mt-0.5 truncate text-xs text-ink-muted" title={trip.cargo_desc}>
                           {trip.cargo_desc} ({trip.weight_tons} t)
                         </div>
                       </td>
 
                       <td className="table-td">
-                        <div className="font-medium text-ink">{trip.driver_name}</div>
-                        <div className="mt-1 flex items-center gap-1.5">
+                        <div className="whitespace-nowrap font-medium text-ink">{trip.driver_name}</div>
+                        <div className="mt-1 flex items-center gap-1.5 whitespace-nowrap">
                           <span className="plate-tag">{trip.truck_plate}</span>
                           <span
-                            className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
+                            className={`inline-flex shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-medium ${
                               isExternal
                                 ? 'bg-brand-teal-soft text-brand-teal'
                                 : 'bg-brand-navy-soft text-brand-navy'
@@ -254,19 +254,21 @@ export function TripsPage() {
                       </td>
 
                       <td className="table-td tabular">
-                        <div className="text-xs font-medium text-ink">{trip.client_name}</div>
-                        <div className="mt-0.5 text-xs text-ink-secondary">
+                        <div className="truncate text-xs font-medium text-ink" title={trip.client_name}>
+                          {trip.client_name}
+                        </div>
+                        <div className="mt-0.5 whitespace-nowrap text-xs text-ink-secondary">
                           {formatCurrency(trip.client_price, trip.client_currency)} /{' '}
                           {formatCurrency(trip.driver_price, trip.driver_currency)}
                         </div>
                         {trip.net_margin !== null && (
-                          <div className="mt-0.5 text-xs font-semibold text-status-success">
+                          <div className="mt-0.5 whitespace-nowrap text-xs font-semibold text-status-success">
                             Marja: +{formatCurrency(trip.net_margin, trip.client_currency)}
                           </div>
                         )}
                       </td>
 
-                      <td className="table-td">
+                      <td className="table-td whitespace-nowrap">
                         <select
                           value={trip.status}
                           onChange={(e) =>
@@ -275,7 +277,7 @@ export function TripsPage() {
                               status: e.target.value as TripStatus,
                             })
                           }
-                          className="min-h-[36px] rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-ink focus:border-brand-navy focus:outline-none"
+                          className="h-[34px] w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-ink focus:border-brand-navy focus:outline-none"
                         >
                           {STATUS_OPTIONS.map((st) => (
                             <option key={st} value={st}>
@@ -286,9 +288,9 @@ export function TripsPage() {
                       </td>
 
                       <td className="table-td">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5 whitespace-nowrap">
                           <span
-                            className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-medium ${
+                            className={`inline-flex shrink-0 items-center whitespace-nowrap rounded border px-1.5 py-0.5 text-[11px] font-medium ${
                               isCmrDone
                                 ? 'border-status-success-border bg-status-success-bg text-status-success'
                                 : 'border-status-warning-border bg-status-warning-bg text-status-warning'
@@ -304,49 +306,50 @@ export function TripsPage() {
                                 setCmrTargetTripId(trip.id);
                                 cmrInputRef.current?.click();
                               }}
-                              className="inline-flex min-h-[30px] items-center gap-1 rounded border border-border bg-surface px-2 py-0.5 text-[11px] font-medium text-ink hover:bg-slate-50"
+                              title="Möhürlü CMR yüklə"
+                              className="inline-flex h-[26px] shrink-0 items-center gap-1 whitespace-nowrap rounded border border-border bg-surface px-1.5 text-[11px] font-medium text-ink hover:bg-slate-50"
                             >
-                              <Upload className="h-3 w-3" /> Yüklə
+                              <Upload className="h-3 w-3" />
                             </button>
                           )}
                         </div>
 
-                        <div className="mt-1.5 text-xs">
+                        <div className="mt-1 text-xs">
                           {trip.latest_location ? (
                             <span
-                              className={
+                              className={`block truncate ${
                                 trip.latest_location.is_problem
                                   ? 'font-medium text-status-danger'
                                   : 'text-ink-secondary'
-                              }
+                              }`}
+                              title={`${formatBakuTimeOnly(trip.latest_location.created_at)} — ${trip.latest_location.location_label}`}
                             >
                               {formatBakuTimeOnly(trip.latest_location.created_at)} —{' '}
                               {trip.latest_location.location_label}
                             </span>
                           ) : (
-                            <span className="text-ink-muted">
+                            <span className="whitespace-nowrap text-ink-muted">
                               {isExternal ? 'Məkan gözlənilir' : 'Şəxsi GPS'}
                             </span>
                           )}
                         </div>
                       </td>
 
-                      <td className="table-td text-right">
-                        <div className="inline-flex items-center justify-end gap-1.5">
+                      <td className="table-td whitespace-nowrap text-right">
+                        <div className="inline-flex shrink-0 items-center justify-end gap-1">
                           <Link
                             to={`/zayavka?trip=${trip.id}`}
-                            title="Zayavka PDF"
-                            className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-border px-2.5 py-1 text-xs font-medium text-ink-secondary hover:bg-slate-50 hover:text-ink"
+                            title="Zayavka PDF yarat"
+                            className="inline-flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-md border border-border text-ink-secondary hover:bg-slate-50 hover:text-ink"
                           >
                             <FileText className="h-3.5 w-3.5" />
-                            <span>PDF</span>
                           </Link>
                           <button
                             type="button"
                             onClick={() => setSelectedTripId(trip.id)}
-                            className="inline-flex min-h-[36px] items-center rounded-md bg-slate-100 px-3 py-1 text-xs font-medium text-ink hover:bg-slate-200"
+                            className="inline-flex h-[32px] shrink-0 items-center whitespace-nowrap rounded-md bg-slate-100 px-2.5 text-xs font-medium text-ink hover:bg-slate-200"
                           >
-                            Detallar
+                            Bax
                           </button>
                         </div>
                       </td>

@@ -262,7 +262,7 @@ export function FinancePage() {
           onChange={(e) => setDirectionFilter(e.target.value as PaymentDirection | '')}
           className="input-field"
         >
-          <option value="">Bütün istiqamətlər</option>
+          <option value="">Bütün əməliyyatlar</option>
           <option value="INCOMING_CLIENT">Müştəridən mədaxil</option>
           <option value="OUTGOING_DRIVER">Sürücüyə məxaric</option>
         </select>
@@ -305,35 +305,37 @@ export function FinancePage() {
         </div>
       ) : payments.length > 0 ? (
         <>
-          <div className="panel hidden overflow-x-auto md:block">
-            <table className="w-full border-collapse">
+          <div className="table-wrap hidden md:block">
+            <table className="w-full min-w-[740px] table-fixed border-collapse">
               <thead>
                 <tr>
-                  <th className="table-th">Tarix</th>
-                  <th className="table-th">Reys</th>
-                  <th className="table-th">Tərəf / İstiqamət</th>
-                  <th className="table-th">Üsul / Qeyd</th>
-                  <th className="table-th text-right">Məbləğ</th>
-                  <th className="table-th text-right">Sil</th>
+                  <th className="table-th w-[12%]">Tarix</th>
+                  <th className="table-th w-[19%]">Reys</th>
+                  <th className="table-th w-[27%]">Tərəf / İstiqamət</th>
+                  <th className="table-th w-[21%]">Üsul / Qeyd</th>
+                  <th className="table-th w-[14%] text-right">Məbləğ</th>
+                  <th className="table-th w-[7%] text-right">Sil</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {payments.map((p) => {
                   const isIncoming = p.direction === 'INCOMING_CLIENT';
                   return (
-                    <tr key={p.id} className="hover:bg-slate-50/70">
-                      <td className="table-td text-xs text-ink-secondary tabular">
+                    <tr key={p.id} className="transition-colors hover:bg-slate-50/70">
+                      <td className="table-td whitespace-nowrap text-xs text-ink-secondary tabular">
                         {formatBakuDateOnly(p.paid_at)}
                       </td>
-                      <td className="table-td">
+                      <td className="table-td whitespace-nowrap">
                         <div className="font-mono text-xs font-semibold text-ink-muted tabular">
                           {p.trip_code}
                         </div>
                         <div className="text-xs text-ink-secondary">{p.trip_route}</div>
                       </td>
                       <td className="table-td">
-                        <div className="text-sm font-medium text-ink">{p.counterparty_name}</div>
-                        <div className="mt-0.5 flex items-center gap-1.5 text-xs">
+                        <div className="truncate text-sm font-medium text-ink" title={p.counterparty_name}>
+                          {p.counterparty_name}
+                        </div>
+                        <div className="mt-0.5 flex items-center gap-1.5 whitespace-nowrap text-xs">
                           <span
                             className={
                               isIncoming ? 'text-status-success' : 'text-ink-secondary'
@@ -349,18 +351,24 @@ export function FinancePage() {
                         </div>
                       </td>
                       <td className="table-td text-xs text-ink-secondary">
-                        <div className="font-medium text-ink">{PAYMENT_METHOD_LABELS[p.method]}</div>
-                        {p.note && <div className="text-ink-muted">{p.note}</div>}
+                        <div className="whitespace-nowrap font-medium text-ink">
+                          {PAYMENT_METHOD_LABELS[p.method]}
+                        </div>
+                        {p.note && (
+                          <div className="line-clamp-1 break-words text-ink-muted" title={p.note}>
+                            {p.note}
+                          </div>
+                        )}
                       </td>
                       <td
-                        className={`table-td text-right text-sm font-semibold tabular ${
+                        className={`table-td whitespace-nowrap text-right text-sm font-semibold tabular ${
                           isIncoming ? 'text-status-success' : 'text-ink'
                         }`}
                       >
                         {isIncoming ? '+' : '-'}
                         {formatCurrency(p.amount, p.currency)}
                       </td>
-                      <td className="table-td text-right">
+                      <td className="table-td whitespace-nowrap text-right">
                         <button
                           type="button"
                           onClick={() => setPaymentToDelete(p)}

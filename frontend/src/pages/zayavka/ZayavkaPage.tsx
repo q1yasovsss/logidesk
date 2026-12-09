@@ -7,13 +7,16 @@ import { crmService } from '../../services/crm.service';
 import { tripsService } from '../../services/trips.service';
 import { extractApiError } from '../../lib/axios';
 import type { CurrencyCode } from '../../types/api';
-import {
-  formatBakuDateOnly,
-  formatCurrency,
-  getTodayIsoDate,
-} from '../../utils/formatters';
+import type {
+  ZayavkaFormData,
+  ZayavkaLanguage,
+  ZayavkaTemplateType,
+} from '../../types/zayavka';
+import { DEFAULT_BOILERPLATE, TEMPLATE_META } from '../../utils/zayavkaTemplates';
+import { getTodayIsoDate } from '../../utils/formatters';
 import { compressDocumentImage } from '../../utils/imageCompression';
-import { buildZayavkaPdfFile, type ZayavkaDocumentFields } from '../../utils/zayavkaPdf';
+import { buildZayavkaPdfFile } from '../../utils/zayavkaPdf';
+import { ZayavkaPreviewSheet } from '../../components/zayavka/ZayavkaPreviewSheet';
 import { useToast } from '../../context/ToastContext';
 
 export function ZayavkaPage() {
@@ -37,39 +40,83 @@ export function ZayavkaPage() {
 
   const [selectedTripId, setSelectedTripId] = useState<string>(searchParams.get('trip') || '');
   const [selectedDriverId, setSelectedDriverId] = useState<string>('');
-
-  const [docNumber, setDocNumber] = useState(`ZYV-${new Date().getFullYear()}-101`);
-  const [docDate, setDocDate] = useState(getTodayIsoDate());
-  const [origin, setOrigin] = useState('Bakı, Azərbaycan');
-  const [destination, setDestination] = useState('Moskva, Rusiya');
-  const [cargoDesc, setCargoDesc] = useState('Təzə meyvə-tərəvəz (Ref +4°C)');
-  const [weightTons, setWeightTons] = useState('20.5');
-  const [freightAmount, setFreightAmount] = useState('3000');
-  const [freightCurrency, setFreightCurrency] = useState<CurrencyCode>('USD');
-  const [showFreightAmount, setShowFreightAmount] = useState(true);
-  const [includeStamp, setIncludeStamp] = useState(true);
-  const [specialTerms, setSpecialTerms] = useState('');
-
-  // Editable driver fields auto-filled from Trip or CRM Driver
-  const [driverName, setDriverName] = useState('');
-  const [driverPhone, setDriverPhone] = useState('');
-  const [truckPlate, setTruckPlate] = useState('');
-  const [trailerPlate, setTrailerPlate] = useState('');
-  const [truckType, setTruckType] = useState('');
-  const [passportNo, setPassportNo] = useState('');
-  const [licenseNo, setLicenseNo] = useState('');
-
   const [isGenerating, setIsGenerating] = useState(false);
   const [isUploadingStamp, setIsUploadingStamp] = useState(false);
 
-  // Auto-select initial trip if none chosen yet
+  const [form, setForm] = useState<ZayavkaFormData>(() => ({
+    template: 'CONTRACT_ORDER',
+    lang: 'az',
+
+    docNumber: `LD-${new Date().getFullYear()}-0101`,
+    docDate: getTodayIsoDate(),
+    masterContractNo: '27 180',
+    masterContractDate: '2026-01-25',
+
+    customerCompany: broker?.company_name || 'LogiDesk Logistika MMC',
+    customerDirector: broker?.full_name || '',
+    customerRequisites: '',
+    carrierCompany: '',
+    carrierDirector: '',
+    carrierRequisites: '',
+
+    managerName: broker?.full_name || '',
+    managerPhone: broker?.phone || '',
+    managerEmail: '',
+
+    loadingDateTime: `${getTodayIsoDate()} 09:00`,
+    routeSummary: 'Bakı, Azərbaycan – Moskva, Rusiya',
+    loadingPlaceAndContacts: 'Bakı, Azərbaycan',
+    intermediatePoint: '—',
+    unloadingPlaceAndContacts: 'Moskva, Rusiya',
+    deliveryDateTime: '',
+
+    cargoNameAndTnved: 'Təzə alma (Ref +4°C) / ТНВЭД 080810',
+    cargoWeight: '20.5',
+    cargoPackagesCount: '33 avropalet',
+    shipperDetails: '',
+    customsClearancePlace: '',
+    consigneeDetails: '',
+
+    truckType: 'Refrijerator (20t)',
+    truckPlate: '',
+    trailerPlate: '',
+    driverName: '',
+    driverPhone: '',
+    driverPassport: '',
+
+    freightAmount: '3000',
+    freightCurrency: 'USD',
+    showFreightAmount: true,
+    paymentTermsContract: DEFAULT_BOILERPLATE.paymentTermsContract.az,
+    paymentTermsExpedition: DEFAULT_BOILERPLATE.paymentTermsExpedition.az,
+    specialConditionsContract: DEFAULT_BOILERPLATE.specialConditionsContract.az,
+    specialConditionsExpedition: DEFAULT_BOILERPLATE.specialConditionsExpedition.az,
+    demurragePerDayUsd: '100',
+
+    stampImageUrl: broker?.stamp_image_url || null,
+    includeStamp: true,
+  }));
+
+  function updateField<K extends keyof ZayavkaFormData>(key: K, value: ZayavkaFormData[K]) {
+    setForm((prev) => ({ ...prev, [key]: value }));
+  }
+
+  // Sync broker stamp whenever uploaded
+  useEffect(() => {
+    setForm((prev) => ({
+      ...prev,
+      stampImageUrl: broker?.stamp_image_url || null,
+    }));
+  }, [broker?.stamp_image_url]);
+
+  // Auto-select first trip if opened without query param
   useEffect(() => {
     if (!selectedTripId && trips.length > 0 && !selectedDriverId) {
       setSelectedTripId(trips[0].id);
     }
   }, [trips, selectedTripId, selectedDriverId]);
 
-  // Populate fields from /trips/:id/zayavka-data when a Trip is selected
+  // Populate from /trips/:id/zayavka-data (broker internal margin never exposed)
   useEffect(() => {
     if (!selectedTripId) return;
     let active = true;
@@ -78,21 +125,32 @@ export function ZayavkaPage() {
       .getZayavkaData(selectedTripId)
       .then((data) => {
         if (!active) return;
-        setDocNumber(data.trip_code);
-        setDocDate(data.date);
-        setOrigin(data.origin);
-        setDestination(data.destination);
-        setCargoDesc(data.cargo_desc);
-        setWeightTons(String(data.weight_tons));
-        setFreightAmount(String(data.driver_price));
-        setFreightCurrency(data.driver_currency);
-        setDriverName(data.driver.full_name);
-        setDriverPhone(data.driver.phone);
-        setTruckPlate(data.driver.truck_plate);
-        setTrailerPlate(data.driver.trailer_plate);
-        setTruckType(data.driver.truck_type);
-        setPassportNo(data.driver.passport_no || '');
-        setLicenseNo(data.driver.license_no || '');
+        const originShort = data.origin.split(',')[0].trim();
+        const destShort = data.destination.split(',')[0].trim();
+        setForm((prev) => ({
+          ...prev,
+          docNumber: data.trip_code,
+          docDate: data.date,
+          routeSummary: `${originShort} – ${destShort}`,
+          loadingPlaceAndContacts: data.origin,
+          unloadingPlaceAndContacts: data.destination,
+          cargoNameAndTnved: data.cargo_desc,
+          cargoWeight: String(data.weight_tons),
+          freightAmount: String(data.driver_price),
+          freightCurrency: data.driver_currency,
+          truckType: data.driver.truck_type,
+          truckPlate: data.driver.truck_plate,
+          trailerPlate: data.driver.trailer_plate,
+          driverName: data.driver.full_name,
+          driverPhone: data.driver.phone,
+          driverPassport: data.driver.passport_no || '',
+          carrierCompany: prev.carrierCompany || data.driver.full_name,
+          carrierDirector: prev.carrierDirector || data.driver.full_name,
+          customerCompany: data.broker.company_name || data.broker.full_name,
+          customerDirector: data.broker.full_name,
+          managerName: data.broker.full_name,
+          managerPhone: data.broker.phone,
+        }));
       })
       .catch((err) => {
         if (active) notify(extractApiError(err).message, 'error');
@@ -103,18 +161,60 @@ export function ZayavkaPage() {
     };
   }, [selectedTripId, notify]);
 
+  function handleLanguageSwitch(nextLang: ZayavkaLanguage) {
+    setForm((prev) => {
+      const prevLang = prev.lang;
+      if (prevLang === nextLang) return prev;
+
+      // Smartly translate default boilerplate fields if user hasn't customized them
+      const nextPaymentContract =
+        prev.paymentTermsContract === DEFAULT_BOILERPLATE.paymentTermsContract[prevLang]
+          ? DEFAULT_BOILERPLATE.paymentTermsContract[nextLang]
+          : prev.paymentTermsContract;
+
+      const nextSpecialContract =
+        prev.specialConditionsContract === DEFAULT_BOILERPLATE.specialConditionsContract[prevLang]
+          ? DEFAULT_BOILERPLATE.specialConditionsContract[nextLang]
+          : prev.specialConditionsContract;
+
+      const nextSpecialExpedition =
+        prev.specialConditionsExpedition ===
+        DEFAULT_BOILERPLATE.specialConditionsExpedition[prevLang]
+          ? DEFAULT_BOILERPLATE.specialConditionsExpedition[nextLang]
+          : prev.specialConditionsExpedition;
+
+      const nextPaymentExpedition =
+        prev.paymentTermsExpedition === DEFAULT_BOILERPLATE.paymentTermsExpedition[prevLang]
+          ? DEFAULT_BOILERPLATE.paymentTermsExpedition[nextLang]
+          : prev.paymentTermsExpedition;
+
+      return {
+        ...prev,
+        lang: nextLang,
+        paymentTermsContract: nextPaymentContract,
+        specialConditionsContract: nextSpecialContract,
+        specialConditionsExpedition: nextSpecialExpedition,
+        paymentTermsExpedition: nextPaymentExpedition,
+      };
+    });
+  }
+
   function handleSelectManualDriver(drvId: string) {
     setSelectedTripId('');
     setSelectedDriverId(drvId);
     const found = drivers.find((d) => d.id === drvId);
     if (found) {
-      setDriverName(found.full_name);
-      setDriverPhone(found.phone);
-      setTruckPlate(found.truck_plate);
-      setTrailerPlate(found.trailer_plate);
-      setTruckType(found.truck_type);
-      setPassportNo(found.passport_no || '');
-      setLicenseNo(found.license_no || '');
+      setForm((prev) => ({
+        ...prev,
+        driverName: found.full_name,
+        driverPhone: found.phone,
+        truckPlate: found.truck_plate,
+        trailerPlate: found.trailer_plate,
+        truckType: found.truck_type,
+        driverPassport: found.passport_no || '',
+        carrierCompany: found.full_name,
+        carrierDirector: found.full_name,
+      }));
     }
   }
 
@@ -126,7 +226,7 @@ export function ZayavkaPage() {
     try {
       const compressed = await compressDocumentImage(file);
       await uploadStamp(compressed);
-      setIncludeStamp(true);
+      updateField('includeStamp', true);
       notify('Möhür və imza şəkli profilinizə əlavə olundu.');
     } catch (err) {
       notify(extractApiError(err).message, 'error');
@@ -138,37 +238,10 @@ export function ZayavkaPage() {
     }
   }
 
-  function collectFields(): ZayavkaDocumentFields {
-    return {
-      docNumber: docNumber.trim() || 'ZYV-2026',
-      docDate,
-      brokerCompany: broker?.company_name || broker?.full_name || 'LogiDesk Dispetçer',
-      brokerContactName: broker?.full_name || '',
-      brokerPhone: broker?.phone || '',
-      stampImageUrl: broker?.stamp_image_url || null,
-      includeStamp,
-      driverName,
-      driverPhone,
-      truckPlate,
-      trailerPlate,
-      truckType,
-      passportNo,
-      licenseNo,
-      origin,
-      destination,
-      cargoDesc,
-      weightTons,
-      freightAmount: Number(freightAmount) || 0,
-      freightCurrency,
-      showFreightAmount,
-      specialTerms,
-    };
-  }
-
   async function handleDownloadPdf() {
     setIsGenerating(true);
     try {
-      const pdfFile = await buildZayavkaPdfFile(collectFields());
+      const pdfFile = await buildZayavkaPdfFile(form);
       const url = URL.createObjectURL(pdfFile);
       const link = document.createElement('a');
       link.href = url;
@@ -188,17 +261,16 @@ export function ZayavkaPage() {
   async function handleSharePdf() {
     setIsGenerating(true);
     try {
-      const pdfFile = await buildZayavkaPdfFile(collectFields());
+      const pdfFile = await buildZayavkaPdfFile(form);
       if (navigator.share && navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
         await navigator.share({
-          title: `Zayavka ${docNumber}`,
-          text: `${origin} – ${destination} daşıma sifarişi (${truckPlate})`,
+          title: pdfFile.name,
+          text: `${form.routeSummary} (${form.truckPlate})`,
           files: [pdfFile],
         });
         return;
       }
 
-      // Desktop fallback: download PDF so user can drag directly into WhatsApp Web
       const url = URL.createObjectURL(pdfFile);
       const link = document.createElement('a');
       link.href = url;
@@ -209,26 +281,58 @@ export function ZayavkaPage() {
       URL.revokeObjectURL(url);
       notify('PDF cihazınıza endirildi (WhatsApp-da göndərə bilərsiniz).', 'info');
     } catch {
-      // Ignore user share sheet cancel
+      // User dismissed share sheet
     } finally {
       setIsGenerating(false);
     }
   }
 
+  const isContractOrder = form.template === 'CONTRACT_ORDER';
+
   return (
     <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      {/* Top Bar: Title + Language Toggle + Export Actions */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-ink">
-            Zayavka (PDF Sifariş Sənədi)
+            Zayavka və Müqavilə Generatoru
           </h1>
           <p className="mt-0.5 text-xs text-ink-secondary">
-            Reysi və ya sürücünü seçin — məlumatlar avtomatik doldurulur, daxili marja gizli saxlanır
+            Real daşıma şablonunu və sənəd dilini (AZ / RU) seçin, məlumatlar PDF-ə avtomatik köçürülür
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* 2-Language Segmented Switch: AZ | RU */}
+          <div
+            role="group"
+            aria-label="Sənədin dili"
+            className="inline-flex shrink-0 rounded-md border border-border bg-surface p-0.5"
+          >
+            <button
+              type="button"
+              onClick={() => handleLanguageSwitch('az')}
+              className={`min-h-[38px] whitespace-nowrap rounded px-3 text-xs font-semibold transition-colors ${
+                form.lang === 'az'
+                  ? 'bg-brand-navy text-white'
+                  : 'text-ink-secondary hover:text-ink'
+              }`}
+            >
+              Azərbaycan (AZ)
+            </button>
+            <button
+              type="button"
+              onClick={() => handleLanguageSwitch('ru')}
+              className={`min-h-[38px] whitespace-nowrap rounded px-3 text-xs font-semibold transition-colors ${
+                form.lang === 'ru'
+                  ? 'bg-brand-navy text-white'
+                  : 'text-ink-secondary hover:text-ink'
+              }`}
+            >
+              Русский (RU)
+            </button>
+          </div>
+
           <input
             ref={stampInputRef}
             type="file"
@@ -247,7 +351,7 @@ export function ZayavkaPage() {
             ) : (
               <Stamp className="h-3.5 w-3.5" />
             )}
-            <span>{broker?.stamp_image_url ? 'Möhürü yenilə' : 'Möhür / İmza yüklə'}</span>
+            <span>{broker?.stamp_image_url ? 'Möhürü yenilə' : 'Möhür yüklə'}</span>
           </button>
 
           <button
@@ -276,376 +380,605 @@ export function ZayavkaPage() {
         </div>
       </div>
 
-      {/* Split Workspace: Form Editor (Left) + Live A4 Document Preview (Right) */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Form Column */}
-        <div className="panel space-y-4 p-5 lg:col-span-5">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
-            <div>
-              <label className="label-field">Mövcud reysdən avtomatik doldur</label>
-              <select
-                value={selectedTripId}
-                onChange={(e) => {
-                  setSelectedDriverId('');
-                  setSelectedTripId(e.target.value);
-                }}
-                className="input-field"
-              >
-                <option value="">— Sərbəst rejim —</option>
-                {trips.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.trip_code} • {t.origin.split(',')[0]} → {t.destination.split(',')[0]} (
-                    {t.truck_plate})
-                  </option>
-                ))}
-              </select>
+      {/* Distinct 2-Template Selector Bar */}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        {(['CONTRACT_ORDER', 'EXPEDITION_ANNEX'] as ZayavkaTemplateType[]).map((tplKey) => {
+          const meta = TEMPLATE_META[tplKey];
+          const isSelected = form.template === tplKey;
+          return (
+            <button
+              key={tplKey}
+              type="button"
+              onClick={() => updateField('template', tplKey)}
+              className={`rounded-lg border p-4 text-left transition-colors ${
+                isSelected
+                  ? 'border-brand-navy bg-brand-navy-soft/50 ring-1 ring-brand-navy'
+                  : 'border-border bg-surface hover:border-slate-300 hover:bg-slate-50/70'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-ink">{meta.titleAz}</span>
+                <span
+                  className={`shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-semibold ${
+                    isSelected
+                      ? 'bg-brand-navy text-white'
+                      : 'bg-slate-100 text-ink-secondary'
+                  }`}
+                >
+                  {meta.badge}
+                </span>
+              </div>
+              <div className="mt-0.5 text-xs font-medium text-brand-teal">{meta.subtitleAz}</div>
+              <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+                {meta.whenToUseAz}
+              </p>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Main Split Workspace: Editor (5 cols on xl) + Sticky A4 Document Preview (7 cols on xl) */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:items-start">
+        {/* Left: Structured Form Editor */}
+        <div className="space-y-4 xl:col-span-5">
+          {/* Block 1: Auto-fill Source & Document Header */}
+          <section className="panel space-y-3.5 p-4 sm:p-5">
+            <h2 className="border-b border-border pb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              1. Avtomatik Doldurma və Sənəd Rekviziti
+            </h2>
+
+            <div className="space-y-3">
+              <div>
+                <label className="label-field">Mövcud reysdən məlumatları çək</label>
+                <select
+                  value={selectedTripId}
+                  onChange={(e) => {
+                    setSelectedDriverId('');
+                    setSelectedTripId(e.target.value);
+                  }}
+                  className="input-field"
+                >
+                  <option value="">— Sərbəst doldurma —</option>
+                  {trips.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.trip_code} • {t.origin.split(',')[0]} → {t.destination.split(',')[0]} (
+                      {t.truck_plate})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="label-field">Və ya bazadan sürücü seç</label>
+                <select
+                  value={selectedDriverId}
+                  onChange={(e) => handleSelectManualDriver(e.target.value)}
+                  className="input-field"
+                >
+                  <option value="">— Sürücü seçin —</option>
+                  {drivers.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.full_name} ({d.truck_plate})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {isContractOrder ? (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="label-field">Müqavilə-Zayavka №</label>
+                  <input
+                    type="text"
+                    value={form.docNumber}
+                    onChange={(e) => updateField('docNumber', e.target.value)}
+                    className="input-field font-mono text-xs tabular"
+                  />
+                </div>
+                <div>
+                  <label className="label-field">Sənəd tarixi</label>
+                  <input
+                    type="date"
+                    value={form.docDate}
+                    onChange={(e) => updateField('docDate', e.target.value)}
+                    className="input-field text-xs tabular"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="label-field">Əsas çərçivə müqaviləsi №</label>
+                  <input
+                    type="text"
+                    value={form.masterContractNo}
+                    onChange={(e) => updateField('masterContractNo', e.target.value)}
+                    placeholder="27 180"
+                    className="input-field font-mono text-xs tabular"
+                  />
+                </div>
+                <div>
+                  <label className="label-field">Çərçivə müqaviləsi tarixi</label>
+                  <input
+                    type="date"
+                    value={form.masterContractDate}
+                    onChange={(e) => updateField('masterContractDate', e.target.value)}
+                    className="input-field text-xs tabular"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="label-field">Zayavkanın imzalanma tarixi</label>
+                  <input
+                    type="date"
+                    value={form.docDate}
+                    onChange={(e) => updateField('docDate', e.target.value)}
+                    className="input-field text-xs tabular"
+                  />
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* Block 2: Parties */}
+          <section className="panel space-y-3.5 p-4 sm:p-5">
+            <h2 className="border-b border-border pb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              2. Tərəflər (Sifarişçi və Daşıyıcı)
+            </h2>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="label-field">Sifarişçi şirkət (Заказчик)</label>
+                <input
+                  type="text"
+                  value={form.customerCompany}
+                  onChange={(e) => updateField('customerCompany', e.target.value)}
+                  placeholder="ООО «...» / MMC"
+                  className="input-field"
+                />
+              </div>
+              <div>
+                <label className="label-field">Sifarişçi direktor / Məsul şəxs</label>
+                <input
+                  type="text"
+                  value={form.customerDirector}
+                  onChange={(e) => updateField('customerDirector', e.target.value)}
+                  className="input-field"
+                />
+              </div>
+            </div>
+
+            {isContractOrder && (
+              <>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="label-field">İcraçı / Daşıyıcı şirkət</label>
+                    <input
+                      type="text"
+                      value={form.carrierCompany}
+                      onChange={(e) => updateField('carrierCompany', e.target.value)}
+                      className="input-field"
+                    />
+                  </div>
+                  <div>
+                    <label className="label-field">İcraçı baş direktor</label>
+                    <input
+                      type="text"
+                      value={form.carrierDirector}
+                      onChange={(e) => updateField('carrierDirector', e.target.value)}
+                      className="input-field"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="label-field">Menecer</label>
+                    <input
+                      type="text"
+                      value={form.managerName}
+                      onChange={(e) => updateField('managerName', e.target.value)}
+                      className="input-field"
+                    />
+                  </div>
+                  <div>
+                    <label className="label-field">Menecer tel.</label>
+                    <input
+                      type="text"
+                      value={form.managerPhone}
+                      onChange={(e) => updateField('managerPhone', e.target.value)}
+                      className="input-field tabular"
+                    />
+                  </div>
+                  <div>
+                    <label className="label-field">E-poçt</label>
+                    <input
+                      type="email"
+                      value={form.managerEmail}
+                      onChange={(e) => updateField('managerEmail', e.target.value)}
+                      placeholder="dispatch@company.az"
+                      className="input-field"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+
+            {!isContractOrder && (
+              <div>
+                <label className="label-field">Daşıyıcı tərəfdən təsdiqləyən şəxs</label>
+                <input
+                  type="text"
+                  value={form.carrierDirector}
+                  onChange={(e) => updateField('carrierDirector', e.target.value)}
+                  className="input-field"
+                />
+              </div>
+            )}
+          </section>
+
+          {/* Block 3: Route, Cargo & Customs */}
+          <section className="panel space-y-3.5 p-4 sm:p-5">
+            <h2 className="border-b border-border pb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              3. Yük, Marşrut {isContractOrder ? 'və Çatdırılma' : 'və Gömrük (CMR 13)'}
+            </h2>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="label-field">
+                  {isContractOrder
+                    ? 'Yükləmə tarixi və saatı'
+                    : 'Yükün təhvil verilmə tarixi'}
+                </label>
+                <input
+                  type="text"
+                  value={form.loadingDateTime}
+                  onChange={(e) => updateField('loadingDateTime', e.target.value)}
+                  placeholder="09.12.2026 09:00"
+                  className="input-field tabular"
+                />
+              </div>
+
+              {isContractOrder ? (
+                <div>
+                  <label className="label-field">Razılaşdırılmış çatdırılma tarixi</label>
+                  <input
+                    type="text"
+                    value={form.deliveryDateTime}
+                    onChange={(e) => updateField('deliveryDateTime', e.target.value)}
+                    placeholder="14.12.2026 18:00"
+                    className="input-field tabular"
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label className="label-field">Yük yerlərinin sayı</label>
+                  <input
+                    type="text"
+                    value={form.cargoPackagesCount}
+                    onChange={(e) => updateField('cargoPackagesCount', e.target.value)}
+                    placeholder="33 avropalet / 1200 qutu"
+                    className="input-field"
+                  />
+                </div>
+              )}
+            </div>
+
+            {isContractOrder && (
+              <div>
+                <label className="label-field">Daşıma marşrutu</label>
+                <input
+                  type="text"
+                  value={form.routeSummary}
+                  onChange={(e) => updateField('routeSummary', e.target.value)}
+                  placeholder="Bakı – Moskva"
+                  className="input-field"
+                />
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <label className="label-field">
+                  {isContractOrder
+                    ? 'Yükün növü, miqdarı, dəyəri'
+                    : 'Yükün adı və XİFMN (ТНВЭД) kodu'}
+                </label>
+                <input
+                  type="text"
+                  value={form.cargoNameAndTnved}
+                  onChange={(e) => updateField('cargoNameAndTnved', e.target.value)}
+                  className="input-field"
+                />
+              </div>
+              <div>
+                <label className="label-field">Çəki (ton)</label>
+                <input
+                  type="text"
+                  value={form.cargoWeight}
+                  onChange={(e) => updateField('cargoWeight', e.target.value)}
+                  className="input-field tabular"
+                />
+              </div>
             </div>
 
             <div>
-              <label className="label-field">Və ya bazadan birbaşa sürücü seç</label>
-              <select
-                value={selectedDriverId}
-                onChange={(e) => handleSelectManualDriver(e.target.value)}
-                className="input-field"
-              >
-                <option value="">— Sürücü seçin —</option>
-                {drivers.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.full_name} ({d.truck_plate})
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 border-t border-border pt-3.5">
-            <div>
-              <label className="label-field">Sənəd №</label>
-              <input
-                type="text"
-                value={docNumber}
-                onChange={(e) => setDocNumber(e.target.value)}
-                className="input-field font-mono text-xs tabular"
+              <label className="label-field">
+                {isContractOrder
+                  ? 'Yükləmə yeri (ünvan, əlaqəli şəxslər)'
+                  : 'Göndərmə məntəqəsi (ünvan)'}
+              </label>
+              <textarea
+                rows={2}
+                value={form.loadingPlaceAndContacts}
+                onChange={(e) => updateField('loadingPlaceAndContacts', e.target.value)}
+                className="input-field resize-none py-2"
               />
-            </div>
-            <div>
-              <label className="label-field">Tarix</label>
-              <input
-                type="date"
-                value={docDate}
-                onChange={(e) => setDocDate(e.target.value)}
-                className="input-field text-xs tabular"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="label-field">Yükləmə ünvanı</label>
-              <input
-                type="text"
-                value={origin}
-                onChange={(e) => setOrigin(e.target.value)}
-                className="input-field"
-              />
-            </div>
-            <div>
-              <label className="label-field">Boşaltma ünvanı</label>
-              <input
-                type="text"
-                value={destination}
-                onChange={(e) => setDestination(e.target.value)}
-                className="input-field"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-3">
-            <div className="col-span-2">
-              <label className="label-field">Yük və rejim</label>
-              <input
-                type="text"
-                value={cargoDesc}
-                onChange={(e) => setCargoDesc(e.target.value)}
-                className="input-field"
-              />
-            </div>
-            <div>
-              <label className="label-field">Çəki (ton)</label>
-              <input
-                type="text"
-                value={weightTons}
-                onChange={(e) => setWeightTons(e.target.value)}
-                className="input-field tabular"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 border-t border-border pt-3.5">
-            <div>
-              <label className="label-field">Sürücü adı</label>
-              <input
-                type="text"
-                value={driverName}
-                onChange={(e) => setDriverName(e.target.value)}
-                className="input-field"
-              />
-            </div>
-            <div>
-              <label className="label-field">Sürücü telefonu</label>
-              <input
-                type="text"
-                value={driverPhone}
-                onChange={(e) => setDriverPhone(e.target.value)}
-                className="input-field tabular"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label-field">Dartıcı №</label>
-              <input
-                type="text"
-                value={truckPlate}
-                onChange={(e) => setTruckPlate(e.target.value.toUpperCase())}
-                className="input-field font-mono uppercase"
-              />
-            </div>
-            <div>
-              <label className="label-field">Qoşqu №</label>
-              <input
-                type="text"
-                value={trailerPlate}
-                onChange={(e) => setTrailerPlate(e.target.value.toUpperCase())}
-                className="input-field font-mono uppercase"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label-field">Pasport №</label>
-              <input
-                type="text"
-                value={passportNo}
-                onChange={(e) => setPassportNo(e.target.value.toUpperCase())}
-                className="input-field font-mono uppercase"
-              />
-            </div>
-            <div>
-              <label className="label-field">Vəsiqə №</label>
-              <input
-                type="text"
-                value={licenseNo}
-                onChange={(e) => setLicenseNo(e.target.value.toUpperCase())}
-                className="input-field font-mono uppercase"
-              />
-            </div>
-          </div>
-
-          <div className="border-t border-border pt-3.5">
-            <label className="label-field">Daşıma haqqı (Sürücü ilə razılaşdırılan)</label>
-            <div className="flex gap-2">
-              <input
-                type="number"
-                value={freightAmount}
-                onChange={(e) => setFreightAmount(e.target.value)}
-                disabled={!showFreightAmount}
-                className="input-field tabular"
-              />
-              <select
-                value={freightCurrency}
-                onChange={(e) => setFreightCurrency(e.target.value as CurrencyCode)}
-                disabled={!showFreightAmount}
-                className="input-field !w-24 shrink-0 font-semibold"
-              >
-                <option value="USD">USD</option>
-                <option value="AZN">AZN</option>
-              </select>
             </div>
 
-            <div className="mt-2.5 space-y-2">
+            {isContractOrder ? (
+              <div>
+                <label className="label-field">Ara məntəqə (əlavə yükləmə/boşaltma)</label>
+                <input
+                  type="text"
+                  value={form.intermediatePoint}
+                  onChange={(e) => updateField('intermediatePoint', e.target.value)}
+                  className="input-field"
+                />
+              </div>
+            ) : (
+              <>
+                <div>
+                  <label className="label-field">
+                    Yükgöndərən (ad, ünvan, telefon, e-mail)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={form.shipperDetails}
+                    onChange={(e) => updateField('shipperDetails', e.target.value)}
+                    placeholder="Şirkət adı, tam ünvan, əlaqə telefonu və e-mail"
+                    className="input-field resize-none py-2"
+                  />
+                </div>
+
+                <div>
+                  <label className="label-field">
+                    Gömrük rəsmiləşdirmə yeri (CMR 13-cü qrafa üçün)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={form.customsClearancePlace}
+                    onChange={(e) => updateField('customsClearancePlace', e.target.value)}
+                    placeholder="Gömrük postunun adı, kodu və terminal ünvanı"
+                    className="input-field resize-none py-2"
+                  />
+                </div>
+
+                <div>
+                  <label className="label-field">Yükalan (ad, ünvan, telefon, e-mail)</label>
+                  <textarea
+                    rows={2}
+                    value={form.consigneeDetails}
+                    onChange={(e) => updateField('consigneeDetails', e.target.value)}
+                    placeholder="Alıcı şirkətin adı, tam ünvanı, telefonu və e-mail"
+                    className="input-field resize-none py-2"
+                  />
+                </div>
+              </>
+            )}
+
+            <div>
+              <label className="label-field">
+                {isContractOrder
+                  ? 'Boşaltma yeri (ünvan, əlaqəli şəxslər)'
+                  : 'Təyinat məntəqəsi (Boşaltma ünvanı)'}
+              </label>
+              <textarea
+                rows={2}
+                value={form.unloadingPlaceAndContacts}
+                onChange={(e) => updateField('unloadingPlaceAndContacts', e.target.value)}
+                className="input-field resize-none py-2"
+              />
+            </div>
+          </section>
+
+          {/* Block 4: Vehicle, Driver & Freight Terms */}
+          <section className="panel space-y-3.5 p-4 sm:p-5">
+            <h2 className="border-b border-border pb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              4. Nəqliyyat, Sürücü və Ödəniş Şərtləri
+            </h2>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="label-field">Nəqliyyat növü</label>
+                <input
+                  type="text"
+                  value={form.truckType}
+                  onChange={(e) => updateField('truckType', e.target.value)}
+                  className="input-field"
+                />
+              </div>
+              <div>
+                <label className="label-field">Sürücü adı</label>
+                <input
+                  type="text"
+                  value={form.driverName}
+                  onChange={(e) => updateField('driverName', e.target.value)}
+                  className="input-field"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label className="label-field">Dartıcı №</label>
+                <input
+                  type="text"
+                  value={form.truckPlate}
+                  onChange={(e) => updateField('truckPlate', e.target.value.toUpperCase())}
+                  className="input-field font-mono uppercase"
+                />
+              </div>
+              <div>
+                <label className="label-field">Qoşqu №</label>
+                <input
+                  type="text"
+                  value={form.trailerPlate}
+                  onChange={(e) => updateField('trailerPlate', e.target.value.toUpperCase())}
+                  className="input-field font-mono uppercase"
+                />
+              </div>
+              <div>
+                <label className="label-field">Pasport №</label>
+                <input
+                  type="text"
+                  value={form.driverPassport}
+                  onChange={(e) => updateField('driverPassport', e.target.value.toUpperCase())}
+                  className="input-field font-mono uppercase"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="label-field">Daşıma haqqı (daxili marja göstərilmir)</label>
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  value={form.freightAmount}
+                  onChange={(e) => updateField('freightAmount', e.target.value)}
+                  disabled={!form.showFreightAmount}
+                  className="input-field tabular"
+                />
+                <select
+                  value={form.freightCurrency}
+                  onChange={(e) => updateField('freightCurrency', e.target.value as CurrencyCode)}
+                  disabled={!form.showFreightAmount}
+                  className="input-field !w-24 shrink-0 font-semibold"
+                >
+                  <option value="USD">USD</option>
+                  <option value="AZN">AZN</option>
+                </select>
+              </div>
+            </div>
+
+            {isContractOrder ? (
+              <>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="label-field">Ödəniş şərtləri və müddəti</label>
+                    <input
+                      type="text"
+                      value={form.paymentTermsContract}
+                      onChange={(e) => updateField('paymentTermsContract', e.target.value)}
+                      className="input-field"
+                    />
+                  </div>
+                  <div>
+                    <label className="label-field">Boşdayanma cəriməsi (USD / 24s)</label>
+                    <input
+                      type="number"
+                      value={form.demurragePerDayUsd}
+                      onChange={(e) => updateField('demurragePerDayUsd', e.target.value)}
+                      className="input-field tabular"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="label-field">Xüsusi şərtlər</label>
+                  <textarea
+                    rows={2}
+                    value={form.specialConditionsContract}
+                    onChange={(e) => updateField('specialConditionsContract', e.target.value)}
+                    className="input-field resize-none py-2"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="label-field">Sifarişçi rekvizitləri (istəyə bağlı)</label>
+                    <textarea
+                      rows={2}
+                      value={form.customerRequisites}
+                      onChange={(e) => updateField('customerRequisites', e.target.value)}
+                      placeholder="VÖEN / Bank / Ünvan"
+                      className="input-field resize-none py-2 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="label-field">İcraçı rekvizitləri (istəyə bağlı)</label>
+                    <textarea
+                      rows={2}
+                      value={form.carrierRequisites}
+                      onChange={(e) => updateField('carrierRequisites', e.target.value)}
+                      placeholder="VÖEN / Bank / Ünvan"
+                      className="input-field resize-none py-2 text-xs"
+                    />
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <label className="label-field">Əlavə tələblər və xüsusi daşıma şərtləri</label>
+                  <textarea
+                    rows={4}
+                    value={form.specialConditionsExpedition}
+                    onChange={(e) => updateField('specialConditionsExpedition', e.target.value)}
+                    className="input-field resize-y py-2 text-xs leading-relaxed"
+                  />
+                </div>
+
+                <div>
+                  <label className="label-field">Ödəniş qaydası və CMR şərti</label>
+                  <textarea
+                    rows={3}
+                    value={form.paymentTermsExpedition}
+                    onChange={(e) => updateField('paymentTermsExpedition', e.target.value)}
+                    className="input-field resize-y py-2 text-xs leading-relaxed"
+                  />
+                </div>
+              </>
+            )}
+
+            <div className="space-y-2 border-t border-border pt-3">
               <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-secondary">
                 <input
                   type="checkbox"
-                  checked={showFreightAmount}
-                  onChange={(e) => setShowFreightAmount(e.target.checked)}
+                  checked={form.showFreightAmount}
+                  onChange={(e) => updateField('showFreightAmount', e.target.checked)}
                   className="h-4 w-4 rounded border-slate-300 text-brand-navy"
                 />
-                <span>Daşıma haqqını PDF sənəddə göstər</span>
+                <span>Daşıma haqqını sənəddə göstər</span>
               </label>
 
               {broker?.stamp_image_url && (
                 <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-secondary">
                   <input
                     type="checkbox"
-                    checked={includeStamp}
-                    onChange={(e) => setIncludeStamp(e.target.checked)}
+                    checked={form.includeStamp}
+                    onChange={(e) => updateField('includeStamp', e.target.checked)}
                     className="h-4 w-4 rounded border-slate-300 text-brand-navy"
                   />
-                  <span>Möhür və imzanı sənədə əlavə et</span>
+                  <span>Şirkət möhürünü / imzasını sənədə əlavə et</span>
                 </label>
               )}
             </div>
-          </div>
-
-          <div>
-            <label className="label-field">Əlavə şərtlər (istəyə bağlı)</label>
-            <textarea
-              rows={2}
-              value={specialTerms}
-              onChange={(e) => setSpecialTerms(e.target.value)}
-              placeholder="Gömrük terminalı adı, boşaltma saatı və s."
-              className="input-field resize-none py-2"
-            />
-          </div>
+          </section>
         </div>
 
-        {/* Live A4 Preview Column */}
-        <div className="lg:col-span-7">
-          <div className="rounded-lg border border-slate-300 bg-white p-6 shadow-sm sm:p-8">
-            {/* Document Header */}
-            <div className="rounded bg-brand-navy px-5 py-4 text-white">
-              <h2 className="text-sm font-bold tracking-wide sm:text-base">
-                BEYNƏLXALQ YÜKDAŞIMA SİFARİŞİ (ZAYAVKA)
-              </h2>
-              <div className="mt-1 flex flex-wrap gap-x-4 text-xs text-slate-300 tabular">
-                <span>Sənəd №: {docNumber}</span>
-                <span>Tarix: {formatBakuDateOnly(docDate)}</span>
-              </div>
-            </div>
-
-            {/* Two Parties */}
-            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="rounded border border-slate-300 bg-slate-50/70 p-3.5 text-xs">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                  Sifarişçi
-                </div>
-                <div className="mt-1 text-sm font-bold text-ink">
-                  {broker?.company_name || broker?.full_name}
-                </div>
-                <div className="mt-1 text-ink-secondary">Məsul: {broker?.full_name}</div>
-                <div className="mt-0.5 text-ink-secondary tabular">Əlaqə: {broker?.phone}</div>
-              </div>
-
-              <div className="rounded border border-slate-300 bg-slate-50/70 p-3.5 text-xs">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                  Daşıyıcı (Sürücü)
-                </div>
-                <div className="mt-1 text-sm font-bold text-ink">{driverName || '—'}</div>
-                <div className="mt-1 text-ink-secondary tabular">
-                  Tel: {driverPhone || '—'} | Pasport: {passportNo || '—'}
-                </div>
-                <div className="mt-1 font-mono font-semibold text-ink tabular">
-                  {truckPlate || '—'} / {trailerPlate || '—'}
-                </div>
-              </div>
-            </div>
-
-            {/* Route & Cargo Table */}
-            <div className="mt-5">
-              <div className="mb-2 text-xs font-bold uppercase tracking-wider text-brand-navy">
-                1. Marşrut və Yük Məlumatları
-              </div>
-              <table className="w-full border-collapse border border-slate-300 text-xs">
-                <tbody>
-                  <tr className="border-b border-slate-300">
-                    <td className="w-2/5 border-r border-slate-300 bg-slate-50 px-3 py-2 font-medium text-ink-secondary">
-                      Yükləmə ünvanı
-                    </td>
-                    <td className="px-3 py-2 font-semibold text-ink">{origin || '—'}</td>
-                  </tr>
-                  <tr className="border-b border-slate-300">
-                    <td className="border-r border-slate-300 bg-slate-50 px-3 py-2 font-medium text-ink-secondary">
-                      Boşaltma ünvanı
-                    </td>
-                    <td className="px-3 py-2 font-semibold text-ink">{destination || '—'}</td>
-                  </tr>
-                  <tr className="border-b border-slate-300">
-                    <td className="border-r border-slate-300 bg-slate-50 px-3 py-2 font-medium text-ink-secondary">
-                      Nəqliyyat növü
-                    </td>
-                    <td className="px-3 py-2 font-medium text-ink">{truckType || '—'}</td>
-                  </tr>
-                  <tr className="border-b border-slate-300">
-                    <td className="border-r border-slate-300 bg-slate-50 px-3 py-2 font-medium text-ink-secondary">
-                      Yük və temperatur rejimi
-                    </td>
-                    <td className="px-3 py-2 font-medium text-ink">{cargoDesc || '—'}</td>
-                  </tr>
-                  <tr className="border-b border-slate-300">
-                    <td className="border-r border-slate-300 bg-slate-50 px-3 py-2 font-medium text-ink-secondary">
-                      Çəki
-                    </td>
-                    <td className="px-3 py-2 font-medium text-ink tabular">
-                      {weightTons ? `${weightTons} ton` : '—'}
-                    </td>
-                  </tr>
-                  {showFreightAmount && Number(freightAmount) > 0 && (
-                    <tr>
-                      <td className="border-r border-slate-300 bg-slate-50 px-3 py-2 font-medium text-ink-secondary">
-                        Razılaşdırılmış daşıma haqqı
-                      </td>
-                      <td className="px-3 py-2 font-bold text-ink tabular">
-                        {formatCurrency(Number(freightAmount), freightCurrency)}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Standard Clauses */}
-            <div className="mt-5 text-[11px] leading-relaxed text-ink-secondary">
-              <div className="mb-1.5 text-xs font-bold uppercase tracking-wider text-brand-navy">
-                2. Daşıma Şərtləri
-              </div>
-              <ul className="list-disc space-y-1 pl-4">
-                <li>
-                  Daşıyıcı nəqliyyat vasitəsini texniki saz və yükə uyğun rejimdə yükləmə ünvanına təqdim etməlidir.
-                </li>
-                <li>
-                  Marşrut və ya gömrük keçidində gecikmə yarandıqda sürücü dərhal Sifarişçiyə məlumat verməlidir.
-                </li>
-                <li>
-                  Boşaltma tamamlandıqda alıcı tərəfindən möhürlənmiş CMR sənədinin şəkli təqdim edilməlidir.
-                </li>
-              </ul>
-
-              {specialTerms.trim() && (
-                <div className="mt-2.5 rounded border border-slate-200 bg-slate-50 p-2.5 text-ink">
-                  <strong>Əlavə qeyd:</strong> {specialTerms}
-                </div>
-              )}
-            </div>
-
-            {/* Signatures & Stamp Preview */}
-            <div className="mt-6 grid grid-cols-2 gap-3 pt-2">
-              <div className="relative min-h-[120px] rounded border border-slate-300 p-3 text-xs">
-                <div className="font-semibold text-brand-navy">Sifarişçi (İmza / Möhür)</div>
-                <div className="mt-0.5 text-[11px] text-ink-muted">
-                  {broker?.company_name || broker?.full_name}
-                </div>
-
-                {includeStamp && broker?.stamp_image_url && (
-                  <img
-                    src={broker.stamp_image_url}
-                    alt="Möhür"
-                    className="absolute bottom-2 right-3 max-h-20 max-w-[110px] object-contain opacity-90"
-                  />
-                )}
-
-                <div className="mt-12 w-32 border-b border-slate-400" />
-              </div>
-
-              <div className="min-h-[120px] rounded border border-slate-300 p-3 text-xs">
-                <div className="font-semibold text-brand-navy">Daşıyıcı (İmza)</div>
-                <div className="mt-0.5 text-[11px] text-ink-muted">{driverName || 'Sürücü'}</div>
-                <div className="mt-12 w-32 border-b border-slate-400" />
-              </div>
-            </div>
+        {/* Right: Sticky Live A4 Document Preview */}
+        <div className="xl:sticky xl:top-6 xl:col-span-7">
+          <div className="mb-2 flex items-center justify-between text-xs text-ink-muted">
+            <span>
+              Canlı A4 önizləmə —{' '}
+              <strong className="text-ink">
+                {TEMPLATE_META[form.template].titleAz} ({form.lang.toUpperCase()})
+              </strong>
+            </span>
+            <span>Çap və PDF formatı</span>
           </div>
+          <ZayavkaPreviewSheet data={form} />
         </div>
       </div>
     </div>

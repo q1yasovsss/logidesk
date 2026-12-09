@@ -98,16 +98,16 @@ export function AdminBrokersPage() {
         </div>
       ) : brokers.length > 0 ? (
         <>
-          <div className="panel hidden overflow-x-auto md:block">
-            <table className="w-full border-collapse">
+          <div className="table-wrap hidden md:block">
+            <table className="w-full min-w-[760px] table-fixed border-collapse">
               <thead>
                 <tr>
-                  <th className="table-th">Ad və soyad</th>
-                  <th className="table-th">Şirkət</th>
-                  <th className="table-th">Telefon</th>
-                  <th className="table-th">Müraciət tarixi</th>
-                  <th className="table-th">Status</th>
-                  <th className="table-th text-right">Əməliyyat</th>
+                  <th className="table-th w-[22%]">Ad və soyad</th>
+                  <th className="table-th w-[18%]">Şirkət</th>
+                  <th className="table-th w-[16%]">Telefon</th>
+                  <th className="table-th w-[16%]">Müraciət tarixi</th>
+                  <th className="table-th w-[13%]">Status</th>
+                  <th className="table-th w-[15%] text-right">Əməliyyat</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -118,8 +118,8 @@ export function AdminBrokersPage() {
                     statusMutation.isPending && statusMutation.variables?.id === item.id;
 
                   return (
-                    <tr key={item.id} className="hover:bg-slate-50/70">
-                      <td className="table-td font-medium text-ink">
+                    <tr key={item.id} className="transition-colors hover:bg-slate-50/70">
+                      <td className="table-td whitespace-nowrap font-medium text-ink">
                         {item.full_name}
                         {item.role === 'ADMIN' && (
                           <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-ink-secondary">
@@ -127,23 +127,25 @@ export function AdminBrokersPage() {
                           </span>
                         )}
                       </td>
-                      <td className="table-td text-xs text-ink-secondary">
+                      <td className="table-td truncate text-xs text-ink-secondary">
                         {item.company_name || '—'}
                       </td>
-                      <td className="table-td text-xs text-ink tabular">{item.phone}</td>
-                      <td className="table-td text-xs text-ink-muted tabular">
+                      <td className="table-td whitespace-nowrap text-xs text-ink tabular">
+                        {item.phone}
+                      </td>
+                      <td className="table-td whitespace-nowrap text-xs text-ink-muted tabular">
                         {formatBakuDateTime(item.created_at)}
                       </td>
-                      <td className="table-td">
+                      <td className="table-td whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-medium ${meta.badgeClass}`}
+                          className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded border px-2 py-0.5 text-xs font-medium ${meta.badgeClass}`}
                         >
-                          <span className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`} />
+                          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dotClass}`} />
                           {meta.label}
                         </span>
                       </td>
-                      <td className="table-td text-right">
-                        <div className="inline-flex items-center justify-end gap-2">
+                      <td className="table-td whitespace-nowrap text-right">
+                        <div className="inline-flex shrink-0 items-center justify-end gap-2">
                           {item.status !== 'ACTIVE' && (
                             <button
                               type="button"
@@ -151,7 +153,7 @@ export function AdminBrokersPage() {
                               onClick={() =>
                                 statusMutation.mutate({ id: item.id, status: 'ACTIVE' })
                               }
-                              className="inline-flex min-h-[36px] items-center rounded-md bg-status-success px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-55"
+                              className="inline-flex min-h-[36px] shrink-0 items-center whitespace-nowrap rounded-md bg-status-success px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-55"
                             >
                               Aktiv et
                             </button>
@@ -164,7 +166,7 @@ export function AdminBrokersPage() {
                               onClick={() =>
                                 statusMutation.mutate({ id: item.id, status: 'SUSPENDED' })
                               }
-                              className="inline-flex min-h-[36px] items-center rounded-md border border-status-danger-border bg-status-danger-bg px-3 py-1.5 text-xs font-medium text-status-danger hover:bg-red-100 disabled:opacity-55"
+                              className="inline-flex min-h-[36px] shrink-0 items-center whitespace-nowrap rounded-md border border-status-danger-border bg-status-danger-bg px-3 py-1.5 text-xs font-medium text-status-danger hover:bg-red-100 disabled:opacity-55"
                             >
                               Dayandır
                             </button>

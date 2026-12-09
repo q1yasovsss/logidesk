@@ -111,10 +111,12 @@ export function DashboardPage() {
               <div className="mt-2 text-2xl font-semibold tracking-tight text-status-success tabular">
                 {formatCurrency(summary.balances.USD.net_profit, 'USD')}
               </div>
-              <div className="mt-1 flex items-center justify-between text-xs text-ink-secondary tabular">
-                <span>Alacaq: {formatCurrency(summary.balances.USD.total_receivable, 'USD')}</span>
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-xs text-ink-secondary tabular">
+                <span className="whitespace-nowrap">
+                  Alacaq: {formatCurrency(summary.balances.USD.total_receivable, 'USD')}
+                </span>
                 {summary.balances.USD.overdue_receivable > 0 && (
-                  <span className="font-medium text-status-danger">
+                  <span className="whitespace-nowrap font-medium text-status-danger">
                     Gecikən: {formatCurrency(summary.balances.USD.overdue_receivable, 'USD')}
                   </span>
                 )}
@@ -132,9 +134,13 @@ export function DashboardPage() {
               <div className="mt-2 text-2xl font-semibold tracking-tight text-ink tabular">
                 {formatCurrency(summary.balances.AZN.net_profit, 'AZN')}
               </div>
-              <div className="mt-1 flex items-center justify-between text-xs text-ink-secondary tabular">
-                <span>Alacaq: {formatCurrency(summary.balances.AZN.total_receivable, 'AZN')}</span>
-                <span>Borc: {formatCurrency(summary.balances.AZN.total_payable, 'AZN')}</span>
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-xs text-ink-secondary tabular">
+                <span className="whitespace-nowrap">
+                  Alacaq: {formatCurrency(summary.balances.AZN.total_receivable, 'AZN')}
+                </span>
+                <span className="whitespace-nowrap">
+                  Borc: {formatCurrency(summary.balances.AZN.total_payable, 'AZN')}
+                </span>
               </div>
             </Link>
           </div>
@@ -296,8 +302,8 @@ export function DashboardPage() {
                     to={`/trips?select=${t.id}`}
                     className="block px-4 py-3 hover:bg-slate-50"
                   >
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-ink">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="min-w-0 truncate font-medium text-ink">
                         {t.origin.split(',')[0]} → {t.destination.split(',')[0]}
                       </span>
                       <span className="plate-tag !text-[11px]">{t.truck_plate}</span>

@@ -31,7 +31,7 @@ export function AppLayout() {
   return (
     <div className="min-h-screen bg-canvas text-ink">
       {/* Desktop Left Sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-border bg-surface lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-52 flex-col border-r border-border bg-surface lg:flex xl:w-60">
         <div className="flex h-14 items-center border-b border-border px-5">
           <BrandLogo size="sm" />
         </div>
@@ -124,8 +124,8 @@ export function AppLayout() {
       </header>
 
       {/* Main Content */}
-      <main className="pb-24 pt-5 lg:pb-10 lg:pl-60 lg:pt-7">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <main className="pb-24 pt-5 lg:pb-10 lg:pl-52 lg:pt-7 xl:pl-60">
+        <div className="mx-auto max-w-[1400px] px-4 sm:px-5 lg:px-6 xl:px-8">
           <Outlet />
         </div>
       </main>
