@@ -92,6 +92,17 @@ All colors below are synced 1:1 with `frontend/src/index.css`, `frontend/tailwin
 
 ---
 
+## Brand Mark (3/4 Perspective TIR Emblem)
+
+- **Component:** `frontend/src/components/ui/BrandLogo.tsx` (also exported as `frontend/public/favicon.svg`)
+- **Concept (`design` skill — Dynamic Logistics Mark):** Free-standing (unboxed) 3/4 front-perspective European articulated TIR semi-truck (`viewBox="0 0 184 112"`): receding high-cube semi-trailer with lower Teal speed stripe, aerodynamic roof fairing, wrap-around panoramic windshield, trapezoidal Euro-TIR front grille with headlights, 4 perspective-foreshortened wheels, and a sweeping forward motion road arrow underneath.
+- **Variants:**
+  - `variant="dark"` (on `#0F172A` sidebar/auth rail): crisp `#F8FAFC` linework, `#0F172A` body fills, `#2DD4BF` Teal panoramic glass, headlights, trailer stripe, and forward road arrow.
+  - `variant="light"` (on light headers & `/loc/:token`): crisp `#1B365D` Deep Navy linework & glass, `#FFFFFF` body fills, `#0F766E` Deep Teal trailer stripe, headlights, and forward road arrow.
+- **Wordmark:** `LogiDesk` in `Inter` SemiBold (`tracking-[-0.025em]`), hidden cleanly when desktop rail is collapsed (`compact={true}`).
+
+---
+
 ## Component Specs (Synced with `frontend/src/index.css`)
 
 1. **Panels (`.panel`)**: `rounded-lg border border-border bg-surface shadow-[0_1px_2px_rgba(15,23,42,0.04)]`. Avoid heavy drop shadows or glassmorphism.
