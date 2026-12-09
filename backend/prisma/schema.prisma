@@ -269,3 +269,13 @@ model Payment {
   @@index([trip_id])
   @@map("payments")
 }
+
+model StoredFile {
+  file_key   String   @id @db.VarChar(512)
+  mime_type  String   @db.VarChar(128)
+  data       Bytes
+  size_bytes Int
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("stored_files")
+}

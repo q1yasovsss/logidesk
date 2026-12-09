@@ -18,5 +18,8 @@ export function registerAuthRoutes(
   app.post('/login', { config: authRateLimit }, controller.login);
   app.post('/refresh', { config: authRateLimit }, controller.refresh);
   app.post('/logout', controller.logout);
+  app.post('/forgot-password', { config: authRateLimit }, controller.forgotPassword);
+  app.post('/reset-password', { config: authRateLimit }, controller.resetPassword);
   app.get('/me', { preHandler: [authenticate] }, controller.me);
+  app.post('/stamp', { preHandler: [authenticate] }, controller.uploadStamp);
 }

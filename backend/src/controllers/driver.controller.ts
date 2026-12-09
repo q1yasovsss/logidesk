@@ -1,8 +1,10 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { DriverService } from '../services/driver.service';
 import { sendSuccess } from '../utils/apiResponse';
+import { DOCUMENT_MIME_TYPES, readMultipleMultipartFiles } from '../utils/multipart';
 import {
   createDriverSchema,
+  driverDocParamsSchema,
   driverIdParamsSchema,
   listDriversQuerySchema,
   updateDriverSchema,
@@ -39,6 +41,31 @@ export class DriverController {
   remove = async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = driverIdParamsSchema.parse(request.params);
     const result = await this.driverService.deleteDriver(request.user!.id, id);
+    return sendSuccess(reply, result, 200);
+  };
+
+  listDocuments = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = driverIdParamsSchema.parse(request.params);
+    const docs = await this.driverService.listDocuments(request.user!.id, id);
+    return sendSuccess(reply, docs, 200);
+  };
+
+  uploadDocuments = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = driverIdParamsSchema.parse(request.params);
+    const files = await readMultipleMultipartFiles(request, {
+      fieldNames: ['files', 'files[]', 'file'],
+      allowedMimeTypes: DOCUMENT_MIME_TYPES,
+      maxBytesPerFile: 10 * 1024 * 1024,
+      maxFiles: 15,
+      missingMessage: 'Yükləmək üçün ən azı 1 sənəd şəkli seçin.',
+    });
+    const docs = await this.driverService.uploadDocuments(request.user!.id, id, files);
+    return sendSuccess(reply, docs, 201);
+  };
+
+  deleteDocument = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id, docId } = driverDocParamsSchema.parse(request.params);
+    const result = await this.driverService.deleteDocument(request.user!.id, id, docId);
     return sendSuccess(reply, result, 200);
   };
 }

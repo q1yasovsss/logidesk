@@ -284,6 +284,14 @@ function createInMemoryPrisma() {
       },
     },
 
+    driverDocument: {
+      async findMany({ where, select }: { where?: RecordRow; select?: RecordRow }) {
+        return driverDocuments
+          .filter((doc) => matchesWhere(doc, where))
+          .map((doc) => projectSelect(doc, select));
+      },
+    },
+
     client: {
       async findMany({
         where,

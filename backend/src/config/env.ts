@@ -24,6 +24,16 @@ const envSchema = z
     CORS_ORIGIN: z.string().default('http://localhost:5173'),
     RATE_LIMIT_MAX: z.coerce.number().int().min(10).default(200),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(3).default(25),
+    PUBLIC_APP_URL: z.string().trim().default('http://localhost:8080'),
+    FILE_URL_TTL_SEC: z.coerce.number().int().min(60).max(86400).default(3600),
+    ENABLE_TRACKING_CRON: z
+      .enum(['true', 'false'])
+      .default(isTestEnv ? 'false' : 'true'),
+    WHATSAPP_PROVIDER: z.enum(['log', 'greenapi', 'cloud_api']).default('log'),
+    WHATSAPP_CLOUD_TOKEN: z.string().optional(),
+    WHATSAPP_CLOUD_PHONE_NUMBER_ID: z.string().optional(),
+    GREEN_API_INSTANCE_ID: z.string().optional(),
+    GREEN_API_TOKEN: z.string().optional(),
     S3_ENDPOINT: z.string().optional(),
     S3_BUCKET: z.string().optional(),
     S3_REGION: z.string().default('auto'),
@@ -67,6 +77,13 @@ if (!parsed.success) {
 
 export const env = {
   ...parsed.data,
+  publicAppUrl: parsed.data.PUBLIC_APP_URL.replace(/\/+$/, ''),
+  isS3Configured: Boolean(
+    parsed.data.S3_ENDPOINT?.trim() &&
+      parsed.data.S3_BUCKET?.trim() &&
+      parsed.data.S3_ACCESS_KEY_ID?.trim() &&
+      parsed.data.S3_SECRET_ACCESS_KEY?.trim()
+  ),
   corsOrigins: parsed.data.CORS_ORIGIN.split(',')
     .map((origin) => origin.trim())
     .filter(Boolean),

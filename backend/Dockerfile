@@ -21,7 +21,7 @@ ENV NODE_ENV=development
 COPY tsconfig.json tsconfig.seed.json ./
 COPY src ./src
 EXPOSE 5000
-CMD ["sh", "-c", "(npx --no-install prisma migrate resolve --rolled-back 20261209000000_init || true) && npx --no-install prisma migrate deploy && npm run dev"]
+CMD ["sh", "-c", "(npx --no-install prisma migrate resolve --rolled-back 20261209000000_init || true) && npx --no-install prisma migrate deploy && ([ \"$RUN_SEED_ON_BOOT\" != \"true\" ] || npm run db:seed) && npm run dev"]
 
 # ----------------------------------------------------------------------------
 # TypeScript Builder & Production Pruning

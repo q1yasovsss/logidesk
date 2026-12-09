@@ -1,15 +1,27 @@
+import crypto from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
 import { env } from '../config/env';
 import type { AuthenticatedBroker } from '../middlewares/auth.middleware';
 import { AppError } from '../utils/apiResponse';
 import {
+  generateNumericOtp,
   generateOpaqueRefreshToken,
+  hashOtpCode,
   hashPassword,
   hashRefreshToken,
+  timingSafeEqualHex,
   verifyPassword,
 } from '../utils/crypto';
 import { signAccessToken } from '../utils/jwt';
-import type { LoginInput, RegisterInput } from '../validators/auth.schema';
+import { extensionFromMime, type UploadedFileData } from '../utils/multipart';
+import type {
+  ForgotPasswordInput,
+  LoginInput,
+  RegisterInput,
+  ResetPasswordInput,
+} from '../validators/auth.schema';
+import { StorageService } from './storage.service';
+import { WhatsAppService } from './whatsapp.service';
 
 export const BROKER_PUBLIC_SELECT = {
   id: true,
@@ -29,7 +41,17 @@ function refreshExpiresAt(rememberMe = true): Date {
 }
 
 export class AuthService {
-  constructor(private readonly db: PrismaClient) {}
+  private readonly storageService: StorageService;
+  private readonly whatsappService: WhatsAppService;
+
+  constructor(
+    private readonly db: PrismaClient,
+    storageService?: StorageService,
+    whatsappService?: WhatsAppService
+  ) {
+    this.storageService = storageService ?? new StorageService(db);
+    this.whatsappService = whatsappService ?? new WhatsAppService();
+  }
 
   async register(input: RegisterInput) {
     const existing = await this.db.broker.findUnique({
@@ -116,11 +138,18 @@ export class AuthService {
     const { password_hash: _passwordHash, ...publicBroker } = broker;
     void _passwordHash;
 
+    const resolvedStampUrl = await this.storageService.resolveMaybeStoredUrl(
+      publicBroker.stamp_image_url
+    );
+
     return {
       access_token: accessToken,
       refresh_token: rawRefreshToken,
       expires_in: env.JWT_ACCESS_EXPIRES_IN_SEC,
-      broker: publicBroker,
+      broker: {
+        ...publicBroker,
+        stamp_image_url: resolvedStampUrl,
+      },
     };
   }
 
@@ -241,7 +270,177 @@ export class AuthService {
     return { logged_out: true };
   }
 
-  getMe(broker: AuthenticatedBroker) {
-    return broker;
+  async forgotPassword(input: ForgotPasswordInput) {
+    const fifteenMinutesAgo = new Date(Date.now() - 15 * 60 * 1000);
+    const recentCount = await this.db.otpCode.count({
+      where: {
+        phone: input.phone,
+        purpose: 'PASSWORD_RESET',
+        created_at: { gte: fifteenMinutesAgo },
+      },
+    });
+
+    if (recentCount >= 3) {
+      throw new AppError(
+        429,
+        'RATE_LIMITED',
+        '15 dəqiqə ərzində maksimum 3 OTP kodu göndərilə bilər.'
+      );
+    }
+
+    const broker = await this.db.broker.findFirst({
+      where: {
+        phone: input.phone,
+        status: 'ACTIVE',
+      },
+      select: { id: true, phone: true },
+    });
+
+    if (!broker) {
+      throw new AppError(
+        404,
+        'NOT_FOUND',
+        'Bu nömrə ilə təsdiqlənmiş aktiv hesab tapılmadı.'
+      );
+    }
+
+    const code = generateNumericOtp(6);
+    const codeHash = hashOtpCode(input.phone, code);
+    const expiresInSec = 300;
+    const expiresAt = new Date(Date.now() + expiresInSec * 1000);
+
+    await this.db.otpCode.create({
+      data: {
+        phone: input.phone,
+        code_hash: codeHash,
+        purpose: 'PASSWORD_RESET',
+        attempts: 0,
+        expires_at: expiresAt,
+        is_used: false,
+      },
+    });
+
+    await this.whatsappService.sendOtp(input.phone, code);
+
+    return {
+      otp_sent: true,
+      expires_in_sec: expiresInSec,
+    };
+  }
+
+  async resetPassword(input: ResetPasswordInput) {
+    const now = new Date();
+    const latestOtp = await this.db.otpCode.findFirst({
+      where: {
+        phone: input.phone,
+        purpose: 'PASSWORD_RESET',
+        is_used: false,
+      },
+      orderBy: { created_at: 'desc' },
+    });
+
+    if (!latestOtp || latestOtp.expires_at <= now || latestOtp.attempts >= 5) {
+      throw new AppError(
+        400,
+        'INVALID_OTP',
+        'OTP kodunun vaxtı bitib və ya bloklanıb. Yeni kod istəyin.'
+      );
+    }
+
+    const submittedHash = hashOtpCode(input.phone, input.otp_code);
+    if (!timingSafeEqualHex(submittedHash, latestOtp.code_hash)) {
+      const updatedOtp = await this.db.otpCode.update({
+        where: { id: latestOtp.id },
+        data: { attempts: { increment: 1 } },
+        select: { attempts: true },
+      });
+      const remaining = Math.max(0, 5 - updatedOtp.attempts);
+      throw new AppError(
+        400,
+        'INVALID_OTP',
+        `Təsdiq kodu yanlışdır (qalan cəhd: ${remaining}).`
+      );
+    }
+
+    const broker = await this.db.broker.findFirst({
+      where: {
+        phone: input.phone,
+        status: 'ACTIVE',
+      },
+      select: { id: true },
+    });
+
+    if (!broker) {
+      throw new AppError(404, 'NOT_FOUND', 'Aktiv makler hesabı tapılmadı.');
+    }
+
+    const newPasswordHash = await hashPassword(input.new_password);
+
+    await this.db.$transaction(async (tx) => {
+      const marked = await tx.otpCode.updateMany({
+        where: { id: latestOtp.id, is_used: false },
+        data: { is_used: true },
+      });
+      if (marked.count !== 1) {
+        throw new AppError(400, 'INVALID_OTP', 'OTP kodu artıq istifadə edilib.');
+      }
+
+      await tx.broker.update({
+        where: { id: broker.id },
+        data: { password_hash: newPasswordHash },
+      });
+
+      await tx.refreshToken.updateMany({
+        where: { broker_id: broker.id, revoked_at: null },
+        data: { revoked_at: now },
+      });
+    });
+
+    return { password_reset: true };
+  }
+
+  async uploadStamp(brokerId: string, file: UploadedFileData) {
+    const existing = await this.db.broker.findUnique({
+      where: { id: brokerId },
+      select: { stamp_image_url: true },
+    });
+
+    const ext = extensionFromMime(file.mimeType, file.filename);
+    const key = `stamps/${brokerId}/${crypto.randomUUID()}.${ext}`;
+
+    await this.storageService.uploadFile({
+      key,
+      buffer: file.buffer,
+      contentType: file.mimeType,
+    });
+
+    try {
+      await this.db.broker.update({
+        where: { id: brokerId },
+        data: { stamp_image_url: key },
+      });
+    } catch (err) {
+      await this.storageService.deleteFile(key);
+      throw err;
+    }
+
+    if (existing?.stamp_image_url && existing.stamp_image_url !== key) {
+      await this.storageService.deleteFile(existing.stamp_image_url);
+    }
+
+    const signedUrl = await this.storageService.getSignedReadUrl(key);
+    return {
+      stamp_image_url: signedUrl,
+    };
+  }
+
+  async getMe(broker: AuthenticatedBroker) {
+    const resolvedStampUrl = await this.storageService.resolveMaybeStoredUrl(
+      broker.stamp_image_url
+    );
+    return {
+      ...broker,
+      stamp_image_url: resolvedStampUrl,
+    };
   }
 }

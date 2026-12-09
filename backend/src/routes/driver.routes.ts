@@ -13,4 +13,8 @@ export function registerDriverRoutes(
   app.post('/', controller.create);
   app.patch('/:id', controller.update);
   app.delete('/:id', controller.remove);
+
+  app.get('/:id/documents', controller.listDocuments);
+  app.post('/:id/documents', controller.uploadDocuments);
+  app.delete('/:id/documents/:docId', controller.deleteDocument);
 }

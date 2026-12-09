@@ -2,9 +2,17 @@ import type { Prisma, PrismaClient, account_status } from '@prisma/client';
 import { AppError } from '../utils/apiResponse';
 import type { ListBrokersQuery } from '../validators/admin.schema';
 import { BROKER_PUBLIC_SELECT } from './auth.service';
+import { WhatsAppService } from './whatsapp.service';
 
 export class AdminService {
-  constructor(private readonly db: PrismaClient) {}
+  private readonly whatsappService: WhatsAppService;
+
+  constructor(
+    private readonly db: PrismaClient,
+    whatsappService?: WhatsAppService
+  ) {
+    this.whatsappService = whatsappService ?? new WhatsAppService();
+  }
 
   async listBrokers(query: ListBrokersQuery) {
     const { page, limit, status, search } = query;
@@ -59,7 +67,7 @@ export class AdminService {
 
     const existing = await this.db.broker.findUnique({
       where: { id: targetBrokerId },
-      select: { id: true, approved_at: true },
+      select: { id: true, status: true, approved_at: true },
     });
 
     if (!existing) {
@@ -68,8 +76,8 @@ export class AdminService {
 
     const now = new Date();
 
-    return this.db.$transaction(async (tx) => {
-      const updated = await tx.broker.update({
+    const updated = await this.db.$transaction(async (tx) => {
+      const result = await tx.broker.update({
         where: { id: targetBrokerId },
         data: {
           status,
@@ -86,7 +94,15 @@ export class AdminService {
         });
       }
 
-      return updated;
+      return result;
     });
+
+    if (status === 'ACTIVE' && existing.status !== 'ACTIVE') {
+      void this.whatsappService
+        .sendAccountApproved(updated.phone, updated.full_name)
+        .catch(() => undefined);
+    }
+
+    return updated;
   }
 }

@@ -35,5 +35,23 @@ export const logoutSchema = z
   .optional()
   .default({});
 
+export const forgotPasswordSchema = z.object({
+  phone: phoneSchema,
+});
+
+export const resetPasswordSchema = z.object({
+  phone: phoneSchema,
+  otp_code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'OTP kodu 6 rəqəmdən ibarət olmalıdır.'),
+  new_password: z
+    .string()
+    .min(6, 'Yeni şifrə minimum 6 simvol olmalıdır.')
+    .max(128, 'Yeni şifrə maksimum 128 simvol ola bilər.'),
+});
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;

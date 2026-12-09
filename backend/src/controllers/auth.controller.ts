@@ -6,11 +6,14 @@ import {
   extractRefreshToken,
   setRefreshTokenCookie,
 } from '../utils/cookies';
+import { IMAGE_MIME_TYPES, readSingleMultipartFile } from '../utils/multipart';
 import {
+  forgotPasswordSchema,
   loginSchema,
   logoutSchema,
   refreshSchema,
   registerSchema,
+  resetPasswordSchema,
 } from '../validators/auth.schema';
 
 export class AuthController {
@@ -51,7 +54,31 @@ export class AuthController {
   };
 
   me = async (request: FastifyRequest, reply: FastifyReply) => {
-    const broker = this.authService.getMe(request.user!);
+    const broker = await this.authService.getMe(request.user!);
     return sendSuccess(reply, broker, 200);
+  };
+
+  forgotPassword = async (request: FastifyRequest, reply: FastifyReply) => {
+    const input = forgotPasswordSchema.parse(request.body);
+    const result = await this.authService.forgotPassword(input);
+    return sendSuccess(reply, result, 200);
+  };
+
+  resetPassword = async (request: FastifyRequest, reply: FastifyReply) => {
+    const input = resetPasswordSchema.parse(request.body);
+    const result = await this.authService.resetPassword(input);
+    return sendSuccess(reply, result, 200);
+  };
+
+  uploadStamp = async (request: FastifyRequest, reply: FastifyReply) => {
+    const file = await readSingleMultipartFile(request, {
+      fieldName: 'file',
+      allowedMimeTypes: IMAGE_MIME_TYPES,
+      maxBytes: 5 * 1024 * 1024,
+      missingMessage: 'Möhür və ya imza şəkli seçilməyib.',
+      invalidTypeMessage: 'Möhür üçün yalnız PNG, JPG və ya WebP şəkil yükləyə bilərsiniz.',
+    });
+    const result = await this.authService.uploadStamp(request.user!.id, file);
+    return sendSuccess(reply, result, 200);
   };
 }

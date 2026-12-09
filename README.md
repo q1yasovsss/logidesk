@@ -32,32 +32,26 @@ logidesk/
    ```
    *(В PowerShell: `Copy-Item .env.example .env`)*
 
-2. **Запустите PostgreSQL 16 и Backend (с hot-reload и автоматическим `prisma migrate deploy`):**
+2. **Запустите весь стек (PostgreSQL 16 + Backend + Frontend Nginx) одной командой:**
    ```bash
-   docker compose up --build
+   docker compose up -d --build
    ```
-   - Backend API: `http://localhost:5000`
-   - Healthcheck: `http://localhost:5000/health`
-   - PostgreSQL: `localhost:5432` (БД `logidesk`)
+   - **Frontend (SPA + Nginx Reverse Proxy):** `http://localhost:8080`
+   - **Backend API:** `http://localhost:5000`
+   - **Healthcheck:** `http://localhost:5000/health` и `http://localhost:8080/nginx-health`
+   - **PostgreSQL:** `localhost:5432` (БД `logidesk`)
 
-3. **Создайте начальные аккаунты администраторов (`Cəlil` и `Məhəmməd Qiyasov`):**
+   При запуске автоматически применяются Prisma-миграции и (при `RUN_SEED_ON_BOOT=true`) создаются начальные аккаунты администраторов:
+   - `Məhəmməd Qiyasov`: `+994501112233` / `Admin2026!`
+   - `Cəlil`: `+994501112244` / `Admin2026!`
+
+   При желании можно также запустить Frontend в режиме горячей перезагрузки Vite (порт `5173`):
+   Создайте `frontend/.env` с `VITE_API_BASE_URL=http://localhost:5000/api/v1` и `VITE_USE_MOCK_API=false`, затем:
    ```bash
-   docker compose exec backend npm run db:seed
+   cd frontend
+   npm install
+   npm run dev
    ```
-
-4. **Запуск Frontend (два варианта):**
-   - **Режим разработки Vite (порт `5173`):**
-     Создайте `frontend/.env` с `VITE_API_BASE_URL=http://localhost:5000/api/v1` и `VITE_USE_MOCK_API=false`, затем:
-     ```bash
-     cd frontend
-     npm install
-     npm run dev
-     ```
-   - **Локальный тест production-связки Nginx + Backend (порт `8080`):**
-     ```bash
-     docker compose --profile full up --build
-     ```
-     Весь трафик на `http://localhost:8080` и `/api/v1/*` пойдёт через Nginx на `http://backend:5000`.
 
 ### Локальный запуск Backend без Docker
 
@@ -87,7 +81,7 @@ npm test
 
 Для минимальной задержки (`< 1 мс` внутри приватной сети) и корректной работы `HttpOnly; Secure` cookies + Browser Geolocation API разместите все 3 компонента в **одном проекте Northflank** и **одном регионе (`Europe/Frankfurt`)**.
 
-> **Важно по файловому хранилищу:** Контейнеры на Northflank имеют эфемерную файловую систему. Все загрузки файлов (паспорта/права водителей, CMR, печати брокеров) должны сохраняться во внешнем S3-совместимом хранилище (**Cloudflare R2** или **Supabase Storage**) через переменные `S3_*`.
+> **Важно по файловому хранилищу:** Контейнеры на Northflank имеют эфемерную файловую систему. При заполненных переменных `S3_*` загрузки (документы водителей, CMR, печати) сохраняются во внешнем S3-хранилище (**Cloudflare R2** / **Supabase Storage**); если `S3_*` не заданы, backend автоматически сохраняет файлы в PostgreSQL (`stored_files`) и раздаёт их через HMAC-подписанные same-origin ссылки `/api/v1/files`.
 
 ### 1. Addon: Managed PostgreSQL
 - Создайте **PostgreSQL 16** Addon в том же регионе (`Europe/Frankfurt`).
@@ -113,9 +107,12 @@ npm test
   - `REFRESH_TOKEN_TTL_DAYS=30`
   - `COOKIE_SECURE=auto` *(Fastify работает с `trustProxy: true` и читает `X-Forwarded-Proto` от Nginx/Ingress)*
   - `CORS_ORIGIN=https://<ваш-публичный-домен-фронтенда>`
+  - `PUBLIC_APP_URL=https://<ваш-публичный-домен-фронтенда>`
+  - `ENABLE_TRACKING_CRON=true` *(авто-рассылка ссылок внешним sürücülər в `10:00`/`18:00` по Баку)*
+  - `WHATSAPP_PROVIDER=log` *(или `greenapi` / `cloud_api` с соответствующими токенами)*
   - `RUN_SEED_ON_BOOT=true` *(только для первого запуска, чтобы создать админов `Cəlil` и `Məhəmməd Qiyasov`; после первого деплоя установите `false`)*
   - `SEED_ADMIN_MAHAMMAD_PHONE`, `SEED_ADMIN_MAHAMMAD_PASSWORD`, `SEED_ADMIN_JALIL_PHONE`, `SEED_ADMIN_JALIL_PASSWORD` *(задайте надёжные production-пароли перед первым seed)*
-  - `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` *(Cloudflare R2 / Supabase Storage)*
+  - `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` *(опционально: Cloudflare R2 / Supabase Storage)*
 
 ### 3. Combined Service: `frontend`
 - **Build Context:** `/frontend`
@@ -132,7 +129,7 @@ npm test
 
 ---
 
-## Реализованный API (Sprint 1)
+## Реализованный API (MVP v1.1)
 
 Все ответы строго соответствуют [docs/API_CONTRACT.md](./docs/API_CONTRACT.md):
 - Успех: `{ "success": true, "data": ..., "meta"?: { "page", "limit", "total" } }`
@@ -145,11 +142,26 @@ npm test
 | `POST` | `/api/v1/auth/login` | Public | Вход только для `ACTIVE`; Access (30m) + Refresh (30d) в Cookie и JSON |
 | `POST` | `/api/v1/auth/refresh` | Public | Token Rotation (отзыв старого, защита от повторного использования) |
 | `POST` | `/api/v1/auth/logout` | Public | Отзыв Refresh-токена и очистка cookie |
-| `GET` | `/api/v1/auth/me` | JWT (`ACTIVE`) | Профиль текущего брокера |
+| `POST` | `/api/v1/auth/forgot-password` | Public | Отправка 6-значного OTP на WhatsApp (rate-limit 3/15мин) |
+| `POST` | `/api/v1/auth/reset-password` | Public | Сброс пароля по OTP и отзыв старых Refresh-токенов |
+| `GET` | `/api/v1/auth/me` | JWT (`ACTIVE`) | Профиль текущего брокера (с подписанным `stamp_image_url`) |
+| `POST` | `/api/v1/auth/stamp` | JWT (`ACTIVE`) | Загрузка печати/подписи (`multipart/form-data`, `file`) |
 | `GET` | `/api/v1/admin/brokers` | JWT (`ADMIN`) | Список брокеров (`?status=`, `?search=`, пагинация) |
 | `PATCH` | `/api/v1/admin/brokers/:id/status` | JWT (`ADMIN`) | Подтверждение (`ACTIVE`) или блокировка (`SUSPENDED`) |
 | `GET/POST/PATCH/DELETE` | `/api/v1/drivers` | JWT (`ACTIVE`) | CRUD водителей (`?type=OWN\|EXTERNAL`, `?search=`, изоляция по `broker_id`) |
+| `GET/POST/DELETE` | `/api/v1/drivers/:id/documents` | JWT (`ACTIVE`) | Галерея документов водителя (массовая загрузка, signed URL) |
 | `GET/POST/PATCH/DELETE` | `/api/v1/clients` | JWT (`ACTIVE`) | CRUD клиентов (nullable `phone`, `?search=`, изоляция по `broker_id`) |
+| `GET/POST` | `/api/v1/trips` | JWT (`ACTIVE`) | Список и создание рейсов (авто-правило `OWN -> NONE`, `net_margin`) |
+| `GET` | `/api/v1/trips/:id` | JWT (`ACTIVE`) | Детали рейса (`driver`, `client`, `payments[]`, `locations[]`) |
+| `PATCH` | `/api/v1/trips/:id/status` | JWT (`ACTIVE`) | Обновление статуса рейса |
+| `POST` | `/api/v1/trips/:id/cmr` | JWT (`ACTIVE`) | Загрузка CMR (`cmr_status -> RECEIVED`) |
+| `GET` | `/api/v1/trips/:id/zayavka-data` | JWT (`ACTIVE`) | Данные для PDF Zayavka (без `client` и `net_margin`) |
+| `POST` | `/api/v1/trips/:id/request-location` | JWT (`ACTIVE`) | Отправка WhatsApp-запроса локации внешнему водителю |
+| `GET` | `/api/v1/trips/:id/locations` | JWT (`ACTIVE`) | История геолокаций и статусов по рейсу |
+| `GET/POST` | `/api/v1/loc/:token` | Public | Публичная страница водителя (GPS + Plan B fallback кнопки) |
+| `GET/POST/DELETE` | `/api/v1/payments` | JWT (`ACTIVE`) | Журнал платежей и авансов (`?currency=`, `?direction=`, `?trip_id=`, `?from=`, `?to=`) |
+| `GET` | `/api/v1/finance/summary` | JWT (`ACTIVE`) | Двухвалютная сводка кассы (`USD` / `AZN`, просрочки, активные рейсы) |
+| `GET` | `/api/v1/files` | Signed URL | Выдача файлов из `stored_files` по HMAC-подписи (`key`, `exp`, `sig`) |
 
 ## Документация
 

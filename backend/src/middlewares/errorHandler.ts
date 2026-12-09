@@ -75,6 +75,24 @@ export function registerErrorHandlers(
     );
   }
 
+  if (error.statusCode === 413 || error.code === 'FST_REQ_FILE_TOO_LARGE') {
+    return sendError(
+      reply,
+      400,
+      'VALIDATION_ERROR',
+      'Yüklənən fayl icazə verilən maksimum ölçü limitini aşır.'
+    );
+  }
+
+  if (error.code === 'FST_FILES_LIMIT' || error.code === 'FST_INVALID_MULTIPART_CONTENT_TYPE') {
+    return sendError(
+      reply,
+      400,
+      'VALIDATION_ERROR',
+      'Fayl yükləmə sorğusu yanlışdır və ya fayl limiti aşılıb.'
+    );
+  }
+
   if (error.statusCode === 400 || error.validation) {
     return sendError(
       reply,

@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -47,11 +47,16 @@ export function TripDetailDrawer({ tripId, onClose }: TripDetailDrawerProps) {
   const { notify } = useToast();
   const cmrFileRef = useRef<HTMLInputElement | null>(null);
   const [isCompressingCmr, setIsCompressingCmr] = useState(false);
+  const [cmrPreviewError, setCmrPreviewError] = useState(false);
 
   const detailQuery = useQuery({
     queryKey: ['trip-detail', tripId],
     queryFn: () => tripsService.getTripById(tripId),
   });
+
+  useEffect(() => {
+    setCmrPreviewError(false);
+  }, [tripId, detailQuery.data?.cmr_url]);
 
   const statusMutation = useMutation({
     mutationFn: (status: TripStatus) => tripsService.updateTripStatus(tripId, status),
@@ -295,12 +300,35 @@ export function TripDetailDrawer({ tripId, onClose }: TripDetailDrawerProps) {
                 </div>
 
                 {trip.cmr_url && (
-                  <div className="mt-3 overflow-hidden rounded border border-border bg-slate-50">
-                    <img
-                      src={trip.cmr_url}
-                      alt="Möhürlü CMR"
-                      className="max-h-52 w-full object-contain"
-                    />
+                  <div className="mt-3 space-y-2">
+                    <div className="overflow-hidden rounded border border-border bg-slate-50">
+                      {!cmrPreviewError ? (
+                        <img
+                          src={trip.cmr_url}
+                          alt="Möhürlü CMR"
+                          onError={() => setCmrPreviewError(true)}
+                          className="max-h-52 w-full object-contain"
+                        />
+                      ) : (
+                        <div className="flex items-center justify-between gap-3 px-4 py-5 text-xs text-ink-secondary">
+                          <div className="flex items-center gap-2">
+                            <FileText className="h-5 w-5 text-brand-navy" />
+                            <span>CMR sənədi yüklənib (PDF / fayl önizləməsi üçün açın)</span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex justify-end">
+                      <a
+                        href={trip.cmr_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-brand-teal hover:underline"
+                      >
+                        <span>Aç / Endir</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </div>
                   </div>
                 )}
               </div>

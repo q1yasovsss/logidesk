@@ -1,12 +1,15 @@
+import crypto from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { AppError } from '../utils/apiResponse';
+import { extensionFromMime, type UploadedFileData } from '../utils/multipart';
 import type {
   CreateDriverInput,
   ListDriversQuery,
   UpdateDriverInput,
 } from '../validators/driver.schema';
+import { StorageService } from './storage.service';
 
-const DRIVER_SELECT = {
+export const DRIVER_SELECT = {
   id: true,
   full_name: true,
   phone: true,
@@ -25,9 +28,9 @@ const DRIVER_SELECT = {
   },
 } as const;
 
-type DriverWithDocCount = Prisma.DriverGetPayload<{ select: typeof DRIVER_SELECT }>;
+export type DriverWithDocCount = Prisma.DriverGetPayload<{ select: typeof DRIVER_SELECT }>;
 
-function serializeDriver(driver: DriverWithDocCount) {
+export function serializeDriver(driver: DriverWithDocCount) {
   const { _count, ...rest } = driver;
   return {
     ...rest,
@@ -36,7 +39,14 @@ function serializeDriver(driver: DriverWithDocCount) {
 }
 
 export class DriverService {
-  constructor(private readonly db: PrismaClient) {}
+  private readonly storageService: StorageService;
+
+  constructor(
+    private readonly db: PrismaClient,
+    storageService?: StorageService
+  ) {
+    this.storageService = storageService ?? new StorageService(db);
+  }
 
   async listDrivers(brokerId: string, query: ListDriversQuery) {
     const { page, limit, type, search } = query;
@@ -146,6 +156,11 @@ export class DriverService {
   }
 
   async deleteDriver(brokerId: string, driverId: string) {
+    const docs = await this.db.driverDocument.findMany({
+      where: { driver_id: driverId, broker_id: brokerId },
+      select: { file_key: true },
+    });
+
     const result = await this.db.driver.deleteMany({
       where: { id: driverId, broker_id: brokerId },
     });
@@ -153,6 +168,126 @@ export class DriverService {
     if (result.count === 0) {
       throw new AppError(404, 'NOT_FOUND', 'Sürücü tapılmadı.');
     }
+
+    await Promise.all(docs.map((doc) => this.storageService.deleteFile(doc.file_key)));
+
+    return { deleted: true };
+  }
+
+  private async assertDriverOwnership(brokerId: string, driverId: string) {
+    const driver = await this.db.driver.findFirst({
+      where: { id: driverId, broker_id: brokerId },
+      select: { id: true },
+    });
+    if (!driver) {
+      throw new AppError(404, 'NOT_FOUND', 'Sürücü tapılmadı.');
+    }
+    return driver;
+  }
+
+  async listDocuments(brokerId: string, driverId: string) {
+    await this.assertDriverOwnership(brokerId, driverId);
+
+    const docs = await this.db.driverDocument.findMany({
+      where: { driver_id: driverId, broker_id: brokerId },
+      orderBy: { uploaded_at: 'desc' },
+    });
+
+    return Promise.all(
+      docs.map(async (doc) => ({
+        id: doc.id,
+        url: await this.storageService.getSignedReadUrl(doc.file_key),
+        file_name: doc.file_name,
+        mime_type: doc.mime_type,
+        file_size_kb: doc.file_size_kb,
+        uploaded_at: doc.uploaded_at,
+      }))
+    );
+  }
+
+  async uploadDocuments(brokerId: string, driverId: string, files: UploadedFileData[]) {
+    await this.assertDriverOwnership(brokerId, driverId);
+
+    const uploadedKeys: string[] = [];
+    const payloads: Array<{
+      key: string;
+      fileName: string;
+      mimeType: string;
+      fileSizeKb: number;
+    }> = [];
+
+    try {
+      for (const file of files) {
+        const ext = extensionFromMime(file.mimeType, file.filename);
+        const key = `drivers/${brokerId}/${driverId}/${crypto.randomUUID()}.${ext}`;
+        await this.storageService.uploadFile({
+          key,
+          buffer: file.buffer,
+          contentType: file.mimeType,
+        });
+        uploadedKeys.push(key);
+        payloads.push({
+          key,
+          fileName: file.filename,
+          mimeType: file.mimeType,
+          fileSizeKb: Math.max(1, Math.round(file.sizeBytes / 1024)),
+        });
+      }
+
+      const createdRecords = await this.db.$transaction(
+        payloads.map((item) =>
+          this.db.driverDocument.create({
+            data: {
+              broker_id: brokerId,
+              driver_id: driverId,
+              file_key: item.key,
+              file_name: item.fileName,
+              mime_type: item.mimeType,
+              file_size_kb: item.fileSizeKb,
+            },
+          })
+        )
+      );
+
+      return Promise.all(
+        createdRecords.map(async (doc) => ({
+          id: doc.id,
+          url: await this.storageService.getSignedReadUrl(doc.file_key),
+          file_name: doc.file_name,
+          mime_type: doc.mime_type,
+          file_size_kb: doc.file_size_kb,
+          uploaded_at: doc.uploaded_at,
+        }))
+      );
+    } catch (err) {
+      await Promise.all(uploadedKeys.map((k) => this.storageService.deleteFile(k)));
+      throw err;
+    }
+  }
+
+  async deleteDocument(brokerId: string, driverId: string, docId: string) {
+    const doc = await this.db.driverDocument.findFirst({
+      where: {
+        id: docId,
+        driver_id: driverId,
+        broker_id: brokerId,
+      },
+      select: { id: true, file_key: true },
+    });
+
+    if (!doc) {
+      throw new AppError(404, 'NOT_FOUND', 'Sənəd tapılmadı.');
+    }
+
+    await this.db.driverDocument.deleteMany({
+      where: {
+        id: doc.id,
+        driver_id: driverId,
+        broker_id: brokerId,
+      },
+    });
+
+    await this.storageService.deleteFile(doc.file_key);
 
     return { deleted: true };
   }

@@ -27,12 +27,14 @@ ENV BACKEND_INTERNAL_URL=http://backend:5000 \
     NGINX_RESOLVER=auto \
     NGINX_ENVSUBST_FILTER="^(BACKEND_INTERNAL_URL|NGINX_RESOLVER)$"
 
-RUN printf '#!/bin/sh\n\
-export BACKEND_INTERNAL_URL="${BACKEND_INTERNAL_URL%%/}"\n\
-if [ -z "${NGINX_RESOLVER}" ] || [ "${NGINX_RESOLVER}" = "auto" ]; then\n\
-  DETECTED_NS="$(awk '\''$1 == "nameserver" && $2 ~ /^[0-9]+(\\.[0-9]+){3}$/ { printf "%s ", $2 }'\'' /etc/resolv.conf 2>/dev/null | xargs)"\n\
-  export NGINX_RESOLVER="${DETECTED_NS:-10.96.0.10 1.1.1.1 8.8.8.8}"\n\
-fi\n' > /docker-entrypoint.d/15-detect-resolver.envsh \
+RUN printf '%s\n' \
+  '#!/bin/sh' \
+  'export BACKEND_INTERNAL_URL="${BACKEND_INTERNAL_URL%%/}"' \
+  'if [ -z "${NGINX_RESOLVER}" ] || [ "${NGINX_RESOLVER}" = "auto" ]; then' \
+  '  DETECTED_NS="$(awk '\''$1 == "nameserver" && $2 ~ /^[0-9]+(\.[0-9]+){3}$/ { out = out (out ? " " : "") $2 } END { print out }'\'' /etc/resolv.conf 2>/dev/null)"' \
+  '  export NGINX_RESOLVER="${DETECTED_NS:-10.96.0.10 1.1.1.1 8.8.8.8}"' \
+  'fi' \
+  > /docker-entrypoint.d/15-detect-resolver.envsh \
     && chmod +x /docker-entrypoint.d/15-detect-resolver.envsh
 
 COPY nginx.conf /etc/nginx/templates/default.conf.template
