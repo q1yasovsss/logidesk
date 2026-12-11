@@ -1,0 +1,281 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// LogiDesk v1.1 — PostgreSQL ENUM Types
+// ============================================================================
+
+enum broker_role {
+  BROKER
+  ADMIN
+}
+
+enum account_status {
+  PENDING_APPROVAL
+  ACTIVE
+  SUSPENDED
+}
+
+enum otp_purpose {
+  PASSWORD_RESET
+  PHONE_VERIFY
+}
+
+enum driver_type {
+  OWN
+  EXTERNAL
+}
+
+enum currency_code {
+  USD
+  AZN
+}
+
+enum trip_status {
+  LOADING
+  CUSTOMS
+  IN_TRANSIT
+  UNLOADING
+  DELIVERED
+  CANCELLED
+}
+
+enum cmr_status {
+  PENDING
+  RECEIVED
+}
+
+enum track_schedule {
+  NONE
+  ONCE_DAILY
+  TWICE_DAILY
+}
+
+enum location_source {
+  GPS
+  FALLBACK_BUTTON
+  MANUAL_BROKER
+}
+
+enum payment_dir {
+  INCOMING_CLIENT
+  OUTGOING_DRIVER
+}
+
+enum payment_method {
+  CASH
+  TRANSFER
+}
+
+// ============================================================================
+// Tables (Multi-tenant isolation by broker_id)
+// ============================================================================
+
+model Broker {
+  id              String         @id @default(uuid()) @db.Uuid
+  full_name       String         @db.VarChar(150)
+  company_name    String?        @db.VarChar(200)
+  phone           String         @unique @db.VarChar(32)
+  password_hash   String         @db.VarChar(255)
+  role            broker_role    @default(BROKER)
+  status          account_status @default(PENDING_APPROVAL)
+  approved_at     DateTime?      @db.Timestamptz(6)
+  stamp_image_url String?        @db.Text
+  created_at      DateTime       @default(now()) @db.Timestamptz(6)
+
+  refresh_tokens   RefreshToken[]
+  clients          Client[]
+  drivers          Driver[]
+  driver_documents DriverDocument[]
+  trips            Trip[]
+  payments         Payment[]
+
+  @@index([status])
+  @@map("brokers")
+}
+
+model RefreshToken {
+  id          String    @id @default(uuid()) @db.Uuid
+  broker_id   String    @db.Uuid
+  token_hash  String    @unique @db.VarChar(128)
+  device_info String?   @db.VarChar(255)
+  expires_at  DateTime  @db.Timestamptz(6)
+  revoked_at  DateTime? @db.Timestamptz(6)
+  created_at  DateTime  @default(now()) @db.Timestamptz(6)
+
+  broker Broker @relation(fields: [broker_id], references: [id], onDelete: Cascade)
+
+  @@index([broker_id])
+  @@map("refresh_tokens")
+}
+
+model OtpCode {
+  id         String      @id @default(uuid()) @db.Uuid
+  phone      String      @db.VarChar(32)
+  code_hash  String      @db.VarChar(128)
+  purpose    otp_purpose
+  attempts   Int         @default(0)
+  expires_at DateTime    @db.Timestamptz(6)
+  is_used    Boolean     @default(false)
+  created_at DateTime    @default(now()) @db.Timestamptz(6)
+
+  @@index([phone, created_at])
+  @@map("otp_codes")
+}
+
+model Client {
+  id           String   @id @default(uuid()) @db.Uuid
+  broker_id    String   @db.Uuid
+  display_name String   @db.VarChar(200)
+  phone        String?  @db.VarChar(32)
+  notes        String?  @db.Text
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  broker Broker @relation(fields: [broker_id], references: [id], onDelete: Cascade)
+  trips  Trip[]
+
+  @@index([broker_id, created_at])
+  @@map("clients")
+}
+
+model Driver {
+  id            String      @id @default(uuid()) @db.Uuid
+  broker_id     String      @db.Uuid
+  full_name     String      @db.VarChar(150)
+  phone         String      @db.VarChar(32)
+  driver_type   driver_type
+  truck_plate   String      @db.VarChar(32)
+  trailer_plate String      @db.VarChar(32)
+  truck_type    String      @db.VarChar(100)
+  passport_no   String?     @db.VarChar(64)
+  license_no    String?     @db.VarChar(64)
+  notes         String?     @db.Text
+  created_at    DateTime    @default(now()) @db.Timestamptz(6)
+
+  broker    Broker           @relation(fields: [broker_id], references: [id], onDelete: Cascade)
+  documents DriverDocument[]
+  trips     Trip[]
+
+  @@index([broker_id, driver_type])
+  @@map("drivers")
+}
+
+model DriverDocument {
+  id           String   @id @default(uuid()) @db.Uuid
+  broker_id    String   @db.Uuid
+  driver_id    String   @db.Uuid
+  file_key     String   @db.VarChar(512)
+  file_name    String   @db.VarChar(255)
+  mime_type    String   @db.VarChar(128)
+  file_size_kb Int
+  uploaded_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  broker Broker @relation(fields: [broker_id], references: [id], onDelete: Cascade)
+  driver Driver @relation(fields: [driver_id], references: [id], onDelete: Cascade)
+
+  @@index([broker_id, driver_id])
+  @@map("driver_documents")
+}
+
+model Trip {
+  id               String         @id @default(uuid()) @db.Uuid
+  broker_id        String         @db.Uuid
+  trip_code        String         @db.VarChar(64)
+  client_id        String         @db.Uuid
+  driver_id        String         @db.Uuid
+  origin           String         @db.VarChar(200)
+  destination      String         @db.VarChar(200)
+  cargo_desc       String         @db.VarChar(500)
+  weight_tons      Decimal        @db.Decimal(10, 2)
+  client_price     Decimal        @db.Decimal(12, 2)
+  client_currency  currency_code
+  driver_price     Decimal        @db.Decimal(12, 2)
+  driver_currency  currency_code
+  status           trip_status    @default(LOADING)
+  cmr_status       cmr_status     @default(PENDING)
+  cmr_file_key     String?        @db.VarChar(512)
+  track_schedule   track_schedule @default(NONE)
+  payment_due_date DateTime       @db.Date
+  created_at       DateTime       @default(now()) @db.Timestamptz(6)
+
+  broker          Broker          @relation(fields: [broker_id], references: [id], onDelete: Cascade)
+  client          Client          @relation(fields: [client_id], references: [id], onDelete: Restrict)
+  driver          Driver          @relation(fields: [driver_id], references: [id], onDelete: Restrict)
+  location_tokens LocationToken[]
+  locations       TripLocation[]
+  payments        Payment[]
+
+  @@unique([broker_id, trip_code])
+  @@index([broker_id, status])
+  @@map("trips")
+}
+
+model LocationToken {
+  id         String   @id @default(uuid()) @db.Uuid
+  trip_id    String   @db.Uuid
+  token      String   @unique @db.VarChar(64)
+  expires_at DateTime @db.Timestamptz(6)
+  is_used    Boolean  @default(false)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  trip Trip @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+
+  @@index([trip_id])
+  @@map("location_tokens")
+}
+
+model TripLocation {
+  id              String          @id @default(uuid()) @db.Uuid
+  trip_id         String          @db.Uuid
+  source          location_source
+  latitude        Decimal?        @db.Decimal(9, 6)
+  longitude       Decimal?        @db.Decimal(9, 6)
+  location_label  String          @db.VarChar(255)
+  fallback_status String?         @db.VarChar(32)
+  is_problem      Boolean         @default(false)
+  note            String?         @db.Text
+  created_at      DateTime        @default(now()) @db.Timestamptz(6)
+
+  trip Trip @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+
+  @@index([trip_id, created_at])
+  @@map("trip_locations")
+}
+
+model Payment {
+  id         String         @id @default(uuid()) @db.Uuid
+  broker_id  String         @db.Uuid
+  trip_id    String         @db.Uuid
+  direction  payment_dir
+  amount     Decimal        @db.Decimal(12, 2)
+  currency   currency_code
+  method     payment_method
+  is_advance Boolean        @default(false)
+  paid_at    DateTime       @db.Date
+  note       String?        @db.Text
+  created_at DateTime       @default(now()) @db.Timestamptz(6)
+
+  broker Broker @relation(fields: [broker_id], references: [id], onDelete: Cascade)
+  trip   Trip   @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+
+  @@index([broker_id, paid_at])
+  @@index([trip_id])
+  @@map("payments")
+}
+
+model StoredFile {
+  file_key   String   @id @db.VarChar(512)
+  mime_type  String   @db.VarChar(128)
+  data       Bytes
+  size_bytes Int
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("stored_files")
+}

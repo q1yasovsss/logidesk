@@ -30,6 +30,9 @@ apiClient.interceptors.request.use((config) => {
   if (accessToken && config.headers) {
     config.headers.set('Authorization', `Bearer ${accessToken}`);
   }
+  if (config.data instanceof FormData && config.headers) {
+    config.headers.delete('Content-Type');
+  }
   return config;
 });
 
