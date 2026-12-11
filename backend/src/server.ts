@@ -38,6 +38,7 @@ async function start() {
 
   try {
     await prisma.$connect();
+    await prisma.$queryRaw`SELECT 1`;
     await app.listen({ host: env.HOST, port: env.PORT });
     if (env.ENABLE_TRACKING_CRON === 'true') {
       scheduler.start();

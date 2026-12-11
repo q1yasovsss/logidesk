@@ -46,6 +46,8 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 
   const app = Fastify({
     trustProxy: true,
+    keepAliveTimeout: 65_000,
+    connectionTimeout: 30_000,
     logger: shouldLog
       ? {
           level: env.NODE_ENV === 'production' ? 'info' : 'debug',

@@ -53,7 +53,9 @@ export class TripService {
     const netMargin =
       trip.client_currency === trip.driver_currency ? roundMoney(clientPrice - driverPrice) : null;
 
-    const cmrUrl = await this.storageService.resolveMaybeStoredUrl(trip.cmr_file_key);
+    const cmrUrl = trip.cmr_file_key
+      ? await this.storageService.resolveMaybeStoredUrl(trip.cmr_file_key)
+      : null;
 
     return {
       id: trip.id,

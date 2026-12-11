@@ -88,14 +88,14 @@ npm test
 - Передайте сгенерированный `DATABASE_URL` в переменные окружения сервиса `backend`.
 
 ### 2. Combined Service: `backend`
+- **Repository & Branch:** `https://github.com/vi4i-b/logidesk.git` (`main`)
 - **Build Context:** `/backend`
 - **Dockerfile:** `/backend/Dockerfile` *(финальная стадия `production`)*
 - **Port:** `5000` (`HTTP`, достаточно приватного сервиса без публичного домена, т.к. запросы проксируются через Nginx фронтенда)
 - **Healthcheck / Liveness & Readiness Probes:**
-  - Protocol: `HTTP`
-  - Port: `5000`
-  - Path: `/health` *(проверяет Fastify и подключение к PostgreSQL; лёгкая liveness-проба без БД также доступна на `/health/live`)*
-- **Startup behavior:** при старте автоматически выполняются `npx --no-install prisma migrate deploy`, опционально `node dist/seed.js` (если `RUN_SEED_ON_BOOT=true`) и запуск `node dist/server.js` с graceful shutdown по `SIGTERM`/`SIGINT`.
+  - **Liveness Probe:** `HTTP`, Port `5000`, Path `/health/live` *(мгновенная проверка без запроса в БД)*
+  - **Readiness Probe:** `HTTP`, Port `5000`, Path `/health` *(проверяет Fastify и подключение к PostgreSQL)*
+- **Startup behavior:** при старте напрямую выполняются `./node_modules/.bin/prisma migrate deploy` (без задержек `npx`), опционально `node dist/seed.js` (если `RUN_SEED_ON_BOOT=true` и админы ещё не созданы) и запуск `node dist/server.js` с pre-warm подключением к PostgreSQL и graceful shutdown по `SIGTERM`/`SIGINT`.
 - **Environment Variables (Secret Group / Service Env):**
   - `NODE_ENV=production`
   - `HOST=0.0.0.0`

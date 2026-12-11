@@ -127,6 +127,7 @@ model OtpCode {
   created_at DateTime    @default(now()) @db.Timestamptz(6)
 
   @@index([phone, created_at])
+  @@index([phone, purpose, created_at])
   @@map("otp_codes")
 }
 
@@ -164,6 +165,7 @@ model Driver {
   trips     Trip[]
 
   @@index([broker_id, driver_type])
+  @@index([broker_id, created_at])
   @@map("drivers")
 }
 
@@ -181,6 +183,7 @@ model DriverDocument {
   driver Driver @relation(fields: [driver_id], references: [id], onDelete: Cascade)
 
   @@index([broker_id, driver_id])
+  @@index([broker_id, driver_id, uploaded_at])
   @@map("driver_documents")
 }
 
@@ -214,6 +217,8 @@ model Trip {
 
   @@unique([broker_id, trip_code])
   @@index([broker_id, status])
+  @@index([broker_id, created_at])
+  @@index([broker_id, cmr_status])
   @@map("trips")
 }
 
@@ -228,6 +233,7 @@ model LocationToken {
   trip Trip @relation(fields: [trip_id], references: [id], onDelete: Cascade)
 
   @@index([trip_id])
+  @@index([trip_id, expires_at, created_at])
   @@map("location_tokens")
 }
 
@@ -266,6 +272,7 @@ model Payment {
   trip   Trip   @relation(fields: [trip_id], references: [id], onDelete: Cascade)
 
   @@index([broker_id, paid_at])
+  @@index([broker_id, paid_at, created_at])
   @@index([trip_id])
   @@map("payments")
 }

@@ -150,6 +150,7 @@ export function ZayavkaPage() {
           customerDirector: data.broker.full_name,
           managerName: data.broker.full_name,
           managerPhone: data.broker.phone,
+          stampImageUrl: data.broker.stamp_image_url ?? prev.stampImageUrl,
         }));
       })
       .catch((err) => {

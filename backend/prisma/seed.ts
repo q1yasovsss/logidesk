@@ -10,25 +10,28 @@ async function seedAdmin(params: {
   phone: string;
   password: string;
 }) {
-  const passwordHash = await bcrypt.hash(params.password, 12);
-  const now = new Date();
-
   const existing = await prisma.broker.findUnique({
     where: { phone: params.phone },
-    select: { id: true },
+    select: { id: true, full_name: true, phone: true, role: true, status: true },
   });
 
   if (existing) {
+    if (existing.role === 'ADMIN' && existing.status === 'ACTIVE') {
+      return existing;
+    }
+
     return prisma.broker.update({
       where: { id: existing.id },
       data: {
         role: 'ADMIN',
         status: 'ACTIVE',
-        approved_at: now,
+        approved_at: new Date(),
       },
       select: { id: true, full_name: true, phone: true, role: true, status: true },
     });
   }
+
+  const passwordHash = await bcrypt.hash(params.password, 10);
 
   return prisma.broker.create({
     data: {
@@ -38,7 +41,7 @@ async function seedAdmin(params: {
       password_hash: passwordHash,
       role: 'ADMIN',
       status: 'ACTIVE',
-      approved_at: now,
+      approved_at: new Date(),
     },
     select: { id: true, full_name: true, phone: true, role: true, status: true },
   });
